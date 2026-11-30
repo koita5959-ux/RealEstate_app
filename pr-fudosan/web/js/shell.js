@@ -81,8 +81,8 @@ try { if (!/[?&]by=/.test(location.search) && localStorage.getItem("reBy") === "
   // サンプルHPの右の相談欄（狭い枠）：上＝注記1行（動かない）、中＝地図ごと会話をスクロール、下＝問い合わせボタン（動かない）（ユーザー 11-30）
   if (window.RE_EMBED) {
     const s = document.createElement("style");
-    s.textContent = "html.dock .logline{display:block!important;font-size:10.5px!important;padding:3px 10px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}html.dock .logline span{display:none}"
-      + "html.dock .wrap{display:block!important;overflow-y:auto;flex:1;min-height:0}html.dock #map{height:min(40vh,300px)!important}html.dock .wrap,html.dock aside{scrollbar-width:none}html.dock .wrap::-webkit-scrollbar,html.dock aside::-webkit-scrollbar{display:none}html.dock aside{overflow:visible!important;border:0!important;padding-bottom:16px!important}"
+    s.textContent = "html.dock body{background:#fff}html.dock .logline{display:block!important;font-size:10px!important;padding:4px 12px!important;color:#8a97a3!important;background:#fff;border-bottom:0!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}html.dock .logline span{display:none}"
+      + "html.dock .wrap{display:block!important;overflow-y:auto;flex:1;min-height:0}html.dock #map{height:min(40vh,300px)!important}html.dock .wrap,html.dock aside{scrollbar-width:none}html.dock .wrap::-webkit-scrollbar,html.dock aside::-webkit-scrollbar{display:none}html.dock #step0 h2 span{display:block;margin:3px 0 0!important;font-size:12px!important;line-height:1.5}html.dock aside{overflow:visible!important;border:0!important;padding-bottom:16px!important}"
       + "#dockFoot{flex:none;display:none}#dockFoot:not(:empty){display:block;padding:6px 12px 10px;background:#fff;border-top:1px solid #d9e2ec;box-shadow:0 -4px 10px rgba(0,0,0,.06)}#dockFoot:has(#inq:empty){display:none}#dockFoot #inq{border:0;margin:0}#dockFoot button{width:100%;margin:0}";
     document.head.appendChild(s);
     const fit = () => document.documentElement.classList.toggle("dock", innerWidth <= 820);
