@@ -89,8 +89,8 @@
   <footer id="footer"><div class="container footer-inner"><p class="brand">AIボット<span>不動産</span></p><p>このサイトの運営・お問い合わせ先：{{DEVELOPER}}<br>{{DEVELOPER_INFO}}</p><small>© AI Bot Real Estate. All Rights Reserved.</small></div></footer>
   <div class="inquiry-done" hidden><div><p>メールをお預かりしました。<br>確認後、担当者からご連絡します。</p><button type="button">OK</button></div></div>
 <script>
-// 境目のドラッグ：右の欄の幅を 360px〜画面の70% で変える。幅はこのブラウザに覚える
-(function(){var r=document.documentElement,g=document.querySelector(".dock-grip");function set(w){w=Math.max(360,Math.min(Math.round(innerWidth*.7),w));r.style.setProperty("--dock",w+"px");return w}try{var v=+localStorage.getItem("sales:reDockW");if(v)set(v)}catch(e){}g.addEventListener("pointerdown",function(e){e.preventDefault();r.classList.add("dragging");var mv=function(e){set(innerWidth-e.clientX)},up=function(e){r.classList.remove("dragging");removeEventListener("pointermove",mv);removeEventListener("pointerup",up);try{localStorage.setItem("sales:reDockW",set(innerWidth-e.clientX))}catch(x){}};addEventListener("pointermove",mv);addEventListener("pointerup",up)})})();
+// 境目のドラッグ：右の欄の幅を 360px〜画面の70% で変える。リロードで初期の幅に戻す（覚えない）
+(function(){var r=document.documentElement,g=document.querySelector(".dock-grip");function set(w){w=Math.max(360,Math.min(Math.round(innerWidth*.7),w));r.style.setProperty("--dock",w+"px");return w}g.addEventListener("pointerdown",function(e){e.preventDefault();r.classList.add("dragging");var mv=function(e){set(innerWidth-e.clientX)},up=function(e){r.classList.remove("dragging");removeEventListener("pointermove",mv);removeEventListener("pointerup",up)};addEventListener("pointermove",mv);addEventListener("pointerup",up)})})();
 </script>
 <script>
 // 右の相談欄：広い画面は常に表示、狭い画面はボタンで開閉

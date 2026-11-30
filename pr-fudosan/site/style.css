@@ -35,3 +35,5 @@ nav a{white-space:nowrap}@media(max-width:1500px){.header-inner{gap:14px}nav{gap
 @media(max-width:1199px){.dock-grip{display:none}}
 /* 上下の固定をやめる（11-30）：右の欄全体を1本でスクロール。ボットは画面の高さいっぱい（中は地図ごと会話がスクロール） */
 .dock-win{overflow-y:auto;overscroll-behavior:contain}.bot-dock .bot-slot-wrap{flex:none;height:calc(100vh - 40px);height:calc(100dvh - 40px)}
+/* スクロールバーは出さない（ポインターを合わせた所だけホイールで動く） */
+.dock-win{scrollbar-width:none}.dock-win::-webkit-scrollbar{display:none}

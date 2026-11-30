@@ -82,7 +82,7 @@ try { if (!/[?&]by=/.test(location.search) && localStorage.getItem("reBy") === "
   if (window.RE_EMBED) {
     const s = document.createElement("style");
     s.textContent = "html.dock .logline{display:block!important;font-size:10.5px!important;padding:3px 10px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}html.dock .logline span{display:none}"
-      + "html.dock .wrap{display:block!important;overflow-y:auto;flex:1;min-height:0}html.dock #map{height:min(40vh,300px)!important}html.dock aside{overflow:visible!important;border:0!important;padding-bottom:16px!important}"
+      + "html.dock .wrap{display:block!important;overflow-y:auto;flex:1;min-height:0}html.dock #map{height:min(40vh,300px)!important}html.dock .wrap,html.dock aside{scrollbar-width:none}html.dock .wrap::-webkit-scrollbar,html.dock aside::-webkit-scrollbar{display:none}html.dock aside{overflow:visible!important;border:0!important;padding-bottom:16px!important}"
       + "#dockFoot{flex:none;display:none}#dockFoot:not(:empty){display:block;padding:6px 12px 10px;background:#fff;border-top:1px solid #d9e2ec;box-shadow:0 -4px 10px rgba(0,0,0,.06)}#dockFoot:has(#inq:empty){display:none}#dockFoot #inq{border:0;margin:0}#dockFoot button{width:100%;margin:0}";
     document.head.appendChild(s);
     const fit = () => document.documentElement.classList.toggle("dock", innerWidth <= 820);
