@@ -78,6 +78,26 @@ try { if (!/[?&]by=/.test(location.search) && localStorage.getItem("reBy") === "
     };
   }
   if (window.RE_EMBED) { const s = document.createElement("style"); s.textContent = ".appbar{display:none!important}details.trace,.trig{display:none!important}"; document.head.appendChild(s); }
+  // サンプルHPの右の相談欄（狭い枠）：上＝注記1行（動かない）、中＝地図ごと会話をスクロール、下＝問い合わせボタン（動かない）（ユーザー 11-30）
+  if (window.RE_EMBED) {
+    const s = document.createElement("style");
+    s.textContent = "html.dock .logline{display:block!important;font-size:10.5px!important;padding:3px 10px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}html.dock .logline span{display:none}"
+      + "html.dock .wrap{display:block!important;overflow-y:auto;flex:1;min-height:0}html.dock #map{height:min(40vh,300px)!important}html.dock aside{overflow:visible!important;border:0!important;padding-bottom:16px!important}"
+      + "#dockFoot{flex:none;display:none}#dockFoot:not(:empty){display:block;padding:6px 12px 10px;background:#fff;border-top:1px solid #d9e2ec;box-shadow:0 -4px 10px rgba(0,0,0,.06)}#dockFoot:has(#inq:empty){display:none}#dockFoot #inq{border:0;margin:0}#dockFoot button{width:100%;margin:0}";
+    document.head.appendChild(s);
+    const fit = () => document.documentElement.classList.toggle("dock", innerWidth <= 820);
+    fit(); addEventListener("resize", fit);
+    document.addEventListener("DOMContentLoaded", () => {
+      const foot = document.createElement("div"); foot.id = "dockFoot"; document.body.appendChild(foot);
+      const move = () => { // 問い合わせの帯（#inq）は描き直しのたびに作られるので、そのつど下へ移す
+        const q = [...document.querySelectorAll("#inq")].filter(x => x.parentElement !== foot);
+        if (!q.length) return;
+        foot.innerHTML = ""; foot.appendChild(q[q.length - 1]); q.slice(0, -1).forEach(x => x.remove());
+      };
+      new MutationObserver(move).observe(document.querySelector(".wrap") || document.body, { childList:true, subtree:true });
+      move();
+    });
+  }
   // タイプ：画面のファイル名の頭（1_select_／2_talk_／3_ai_）。開発利用状況など頭のない画面は AI型へ
   const TYPE = (location.pathname.match(/\/(\d_[a-z]+_)[a-z]+\.html$/) || [, "3_ai_"])[1];
   // 体験の記録（このブラウザ）はタイプごとに分ける。AI型は前からの名前のまま
