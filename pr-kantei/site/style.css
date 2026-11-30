@@ -165,3 +165,14 @@ nav{gap:22px}nav a{font-size:13.5px;white-space:nowrap;letter-spacing:.02em}.hea
 @media(max-width:1040px){nav{display:none}}
 
 .bot-mode-btn{min-width:116px}/* 名称（TalkSession・MultiSession）の幅にそろえる 11-24 */
+/* 2カラム式（11-30、不動産版と同じ形）：右に相談欄（初期320px・境目はドラッグ）。上＝見出しと札、中＝ボット（画面の高さ）、下＝2種のモード。欄全体を1本でスクロール、スクロールバーなし。900px未満は事務所概要の上に普通の欄 */
+.bot-dock{position:fixed;z-index:20;top:0;right:0;bottom:0;width:var(--dock,320px);padding:12px;background:#dfe7e1;display:flex}
+@media(min-width:900px){body{padding-right:var(--dock,320px)}}
+.dock-win{flex:1;display:flex;flex-direction:column;min-height:0;background:#fff;border-radius:12px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;box-shadow:0 10px 28px rgba(20,51,40,.2)}.dock-win::-webkit-scrollbar{display:none}
+.dock-top{flex:none;padding:12px 16px;background:#dfe7e1}.dock-top .section-kicker{font-size:11px}.dock-top h2{margin:2px 0 4px;color:var(--green);font-size:20px;line-height:1.45}.dock-lead{margin:0 0 8px;font-size:13px;line-height:1.6}
+.dock-chips{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:5px}.dock-chips li{padding:4px 6px 4px 20px;position:relative;background:#fff;border:1px solid #c5d3c9;border-radius:4px;color:var(--green);font-size:12px;font-weight:700;line-height:1.4;white-space:nowrap}.dock-chips li:before{content:"✓";position:absolute;left:7px;color:var(--brass)}
+#bot.bot-dock .bot-slot-wrap{flex:none;width:100%;margin:0;height:calc(100vh - 40px);height:calc(100dvh - 40px)}#bot.bot-dock #bot-slot{height:100%;min-height:0;border:0}#bot.bot-dock #bot-slot iframe{display:block;width:100%;height:100%;border:0}
+.dock-foot.bot-modes{flex:none;margin:0;padding:14px 18px 16px;border:0;border-top:1px solid #c5d3c9;background:var(--pale)}.dock-foot .bot-modes-head{margin:0 0 8px;color:var(--green);font-weight:800;font-size:14px}.dock-foot ul{margin:0;padding:0;list-style:none;display:grid;gap:8px}.dock-foot li{display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.6}.dock-foot .bot-mode-btn{flex:none;padding:3px 8px;background:var(--green);color:#fff;font-weight:700;font-size:12px;text-align:center;text-decoration:none}.dock-foot .bot-modes-note{margin:8px 0 0;color:var(--muted);font-size:12px;line-height:1.6}
+.dock-grip{position:absolute;left:0;top:0;bottom:0;width:12px;cursor:col-resize;z-index:2}.dock-grip:after{content:"";position:absolute;left:3px;top:50%;width:5px;height:56px;margin-top:-28px;border-radius:3px;background:#a9bcb0}.dock-grip:hover:after,.dragging .dock-grip:after{background:var(--green)}.dragging{cursor:col-resize;user-select:none}.dragging iframe{pointer-events:none}
+nav a{white-space:nowrap}@media(min-width:900px) and (max-width:1399px){nav{display:none}.tel{margin-left:auto}}
+@media(max-width:899px){body{padding-right:0}.bot-dock{position:static;width:auto;padding:16px}.dock-win{overflow:visible}#bot.bot-dock .bot-slot-wrap{height:85vh;height:85dvh}.dock-grip{display:none}}

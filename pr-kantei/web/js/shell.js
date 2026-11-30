@@ -80,6 +80,29 @@ try { if (!/[?&]by=/.test(location.search) && localStorage.getItem("reBy") === "
     };
   }
   if (window.RE_EMBED) { const s = document.createElement("style"); s.textContent = ".appbar{display:none!important}details.trace,.trig{display:none!important}"; document.head.appendChild(s); }
+  // サンプルHPの右の相談欄（狭い枠）：上＝注記1行（動かない）、中＝地図ごと会話をスクロール、下＝問い合わせボタン（動かない）（ユーザー 11-30）
+  if (window.RE_EMBED) {
+    const s = document.createElement("style");
+    s.textContent = "html.dock body{background:#fff}html.dock .logline{display:block!important;font-size:10px!important;line-height:1.5;padding:4px 12px!important;white-space:normal!important;overflow:visible!important;color:#8a97a3!important;background:#fff;border-bottom:0!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}html.dock .logline span{display:none}"
+      + "html.dock .wrap{display:block!important;overflow-y:auto;flex:1;min-height:0}html.dock #map{height:min(40vh,300px)!important}html.dock .wrap,html.dock aside{scrollbar-width:none}html.dock .wrap::-webkit-scrollbar,html.dock aside::-webkit-scrollbar{display:none}html.dock aside{padding-top:2px!important}html.dock #step0 h2,html.dock #step1 h2{margin-top:8px}html.dock aside button,html.dock .row.survey .sgroup button,html.dock aside button.small{padding:1px 6px!important;line-height:1.45;margin:4px 4px 0 0}html.dock aside button.inq{padding:8px 12px!important}html.dock aside button.primary{padding:6px 12px!important}html.dock aside button.primary{padding:6px 12px;margin-top:8px}html.dock aside input[type=text],html.dock aside input[type=number],html.dock aside input[type=email],html.dock aside input[type=tel],html.dock aside select{padding:5px 8px!important}html.dock aside textarea{padding:6px 8px}html.dock .textline{align-items:stretch}html.dock .textline textarea{flex:1;min-height:calc(3em + 14px);line-height:1.5}html.dock .textline button{writing-mode:vertical-rl;line-height:1;letter-spacing:0;padding:6px 7px!important;flex:none}html.dock .svbox{overflow:hidden}html.dock .svbox iframe{width:142.86%!important;height:142.86%!important;transform:scale(.7);transform-origin:0 0}html.dock .svmini{width:100px!important;height:80px!important;left:6px!important;bottom:26px!important}html.dock .svminix{left:96px!important;bottom:96px!important}html.dock .svnote{font-size:7px!important;line-height:1.45;padding:3px 5px!important;max-width:40%!important;top:44px!important}html.dock #dockFoot button.inq{font-size:12px!important;padding:6px 0!important;white-space:nowrap;margin:0!important;box-shadow:0 2px 6px rgba(29,111,184,.25)!important}html.dock #dockFoot .hint{font-size:11px;margin:3px 0 0}html.dock #dockFoot{padding:6px 10px 8px!important}html.dock .viewbar button{font-size:11.5px!important;padding:3px 8px!important}html.dock .leaflet-control-zoom a{width:24px!important;height:24px!important;line-height:24px!important;font-size:15px!important}html.dock #step0 h2 span{display:block;margin:3px 0 0!important;font-size:12px!important;line-height:1.5}html.dock aside{overflow:visible!important;border:0!important;padding-bottom:16px!important}"
+      + "#dockFoot{flex:none;display:none}#dockFoot:not(:empty){display:block;padding:6px 12px 10px;background:#fff;border-top:1px solid #d9e2ec;box-shadow:0 -4px 10px rgba(0,0,0,.06)}#dockFoot:has(#inq:empty){display:none}#dockFoot #inq{border:0;margin:0}#dockFoot button{width:100%;margin:0}";
+    document.head.appendChild(s);
+    const fit = () => document.documentElement.classList.toggle("dock", innerWidth <= 820);
+    fit(); addEventListener("resize", fit);
+    document.addEventListener("DOMContentLoaded", () => {
+      const foot = document.createElement("div"); foot.id = "dockFoot"; document.body.appendChild(foot);
+      const move = () => { // 問い合わせの帯（#inq）は描き直しのたびに作られるので、そのつど下へ移す
+        const q = [...document.querySelectorAll("#inq")].filter(x => x.parentElement !== foot);
+        const b0 = foot.querySelector("button.inq"); if (b0 && b0.textContent !== "このままの内容でメール問合わせをする") b0.textContent = "このままの内容でメール問合わせをする";
+        if (!q.length) return;
+        foot.innerHTML = ""; foot.appendChild(q[q.length - 1]); q.slice(0, -1).forEach(x => x.remove());
+        const b = foot.querySelector("button.inq"); if (b) b.textContent = "このままの内容でメール問合わせをする"; // 枠の中は1行に収まる短い文言に（ユーザー 11-30）
+      };
+      new MutationObserver(move).observe(document.querySelector(".wrap") || document.body, { childList:true, subtree:true });
+      new MutationObserver(move).observe(foot, { childList:true, subtree:true }); // 移したあとに中身が描き直されても短い文言に
+      move();
+    });
+  }
   // タイプ：画面のファイル名の頭（1_select_／2_talk_／3_ai_）。開発利用状況など頭のない画面は AI型へ
   const TYPE = (location.pathname.match(/\/(\d_[a-z]+_)[a-z]+\.html$/) || [, "3_ai_"])[1];
   // 体験の記録（このブラウザ）はタイプごとに分ける。AI型は前からの名前のまま

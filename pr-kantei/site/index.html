@@ -57,25 +57,7 @@
       </div>
     </section>
 
-    <section id="bot" class="section" data-read="skip">
-      <div class="container"><p class="section-kicker">AI CONSULTATION</p><h2>まずはAIに、無料でご相談ください</h2>
-        <p class="lead">場所を示して、ご事情を書くだけで始められます。お手元の査定額や売り出し価格があれば、それもお書きください。</p>
-        <div class="bot-features"><div><b>地図から始められます</b><p>場所を示すだけで、土地や周辺のことを相談できます。</p></div><div><b>公開データと国の指針をもとに、目安をお話しします</b><p>土地と建物の目安を、どの見方による値かを添えてお伝えします。</p></div><div><b>24時間いつでも</b><p>気になったときに、ご自身のペースでお試しいただけます。</p></div><div><b>担当者へつながります</b><p>ご相談の最後は、お問い合わせへお進みいただけます。</p></div></div>
-      </div>
-      <div class="bot-slot-wrap"><div id="bot-slot" aria-label="AI相談ボット"></div></div>
-      <div class="container">
-        <div class="bot-modes">
-          <p class="bot-modes-head">このチャットボットは、２種のモードが用意されています</p>
-          <ul>
-            <li><a class="bot-mode-btn" href="../pr-kantei/2_talk_try.html" target="_blank" rel="noopener">TalkSession</a><span>HP情報を読み取り初期値を修正し実装します。対話型セッションとしてAI利用契約が別途必要です</span></li>
-            <li><a class="bot-mode-btn" href="../pr-kantei/3_ai_try.html" target="_blank" rel="noopener">MultiSession</a><span>HP情報を読み取り初期値を修正し実装します。ボタンと対話の複合でサイト業者側の選択を踏まえた回答を意図し対話を誘導する流れが企画できます。AI利用契約が別途必要です。</span></li>
-          </ul>
-          <p class="bot-modes-note">※この２種の機能テストは、URLの指定ができるので、ボットセッションテストも指定HPを想定したシミュレーションが可能です</p>
-        </div>
-      </div>
-    </section>
-
-    <section id="promise" class="section section-tint">
+        <section id="promise" class="section section-tint">
       <div class="container"><p class="section-kicker">PROMISE</p><h2>3つの約束</h2>
         <div class="promise-grid">
           <div class="promise"><h3>誠実</h3><p>どのご依頼にも、同じ手順で向き合います。</p></div>
@@ -118,6 +100,17 @@
       </div>
     </section>
 
+    <aside class="bot-dock" id="bot" data-read="skip"><div class="dock-grip" title="ドラッグで幅を変えられます"></div><div class="dock-win">
+      <div class="dock-top"><p class="section-kicker">AI CONSULTATION</p><h2>チャットボット</h2>
+        <p class="dock-lead">場所を示して、ご事情を書くだけで始められます。査定額や売り出し価格があれば、それもお書きください。</p>
+        <ul class="dock-chips"><li>地図から始める</li><li>公開データと国の指針</li><li>24時間いつでも</li><li>担当者へつなぐ</li></ul></div>
+      <div class="bot-slot-wrap"><div id="bot-slot" aria-label="AI相談ボット"></div></div>
+      <div class="dock-foot bot-modes"><p class="bot-modes-head">２種のモードがあります</p><ul>
+        <li><a class="bot-mode-btn" href="../pr-kantei/2_talk_try.html" target="_blank" rel="noopener">TalkSession</a><span>対話型。HPを読み取った初期値を直して実装（AI利用契約が別途必要）</span></li>
+        <li><a class="bot-mode-btn" href="../pr-kantei/3_ai_try.html" target="_blank" rel="noopener">MultiSession</a><span>ボタン＋対話。事務所の選んだ流れに沿って対話を導けます（AI利用契約が別途必要）</span></li>
+      </ul><p class="bot-modes-note">※URLを指定すれば、御社HPを想定して試せます。</p></div>
+    </div></aside>
+
     <section id="office" class="section section-tint">
       <div class="container narrow"><p class="section-kicker">OFFICE</p><h2>事務所概要</h2>
         <div class="company-table"><table><tbody>
@@ -142,6 +135,10 @@
   <footer id="footer"><div class="container footer-inner"><p class="brand">AIボット<span>鑑定</span></p><p>このサイトの運営・お問い合わせ先：{{DEVELOPER}}<br>{{DEVELOPER_INFO}}</p><small>© AI Bot Appraisal. All Rights Reserved.</small></div></footer>
   <div class="inquiry-done" hidden><div><p>メールをお預かりしました。<br>確認後、担当者からご連絡します。</p><button type="button">OK</button></div></div>
 <script>
+// 境目のドラッグ：右の欄の幅を 300px〜画面の70% で変える。リロードで初期の幅に戻す（覚えない）
+(function(){var r=document.documentElement,g=document.querySelector(".dock-grip");function set(w){w=Math.max(300,Math.min(Math.round(innerWidth*.7),w));r.style.setProperty("--dock",w+"px");return w}g.addEventListener("pointerdown",function(e){e.preventDefault();r.classList.add("dragging");var mv=function(e){set(innerWidth-e.clientX)},up=function(){r.classList.remove("dragging");removeEventListener("pointermove",mv);removeEventListener("pointerup",up)};addEventListener("pointermove",mv);addEventListener("pointerup",up)})})();
+</script>
+<script>
 // ボットの枠：?type=2|3（初期はタイプ3。鑑定士版にタイプ1はない）。いつも ?site=kantei＝このブラウザの設定を使わず「AIボット鑑定」の初期状態で動かす
 (function () {
   var q = new URLSearchParams(location.search), t = q.get("type") === "2" ? "2" : "3";
@@ -157,7 +154,7 @@
   document.getElementById("bot-slot").appendChild(f);
   var here = location.origin + location.pathname + (q.get("r") ? "?r=" + encodeURIComponent(q.get("r")) : ""); // TYPE ボタン：このサンプルHPのURLを持ってお試し設定を開き、読み込む
   document.querySelectorAll(".bot-mode-btn").forEach(function (a) { a.href = a.getAttribute("href").split("?")[0] + "?url=" + encodeURIComponent(here) + (reg && reg !== "地域" ? "&area=" + encodeURIComponent(reg) : ""); });
-  if (location.hash === "#bot") setTimeout(function () { document.getElementById("bot").scrollIntoView(); }, 50);
+  
 })();
 </script>
 <script>
