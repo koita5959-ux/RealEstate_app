@@ -158,7 +158,8 @@ const LandView = (() => {
   const photo = L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg",
     { attribution:'<a href="https://maps.gsi.go.jp/development/ichiran.html">地理院タイル（写真）</a>', maxZoom:18 });
   const sv = document.createElement("div"); sv.className = "svbox"; sv.hidden = true;
-  sv.innerHTML = '<iframe title="道から見た様子" loading="lazy" allow="accelerometer; gyroscope; fullscreen" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe><div class="svnote">ピンの近くの道から見た様子です。ピンの方向を向いて開きます（左下の地図：青＝ピン、オレンジ＝見ている場所）。ドラッグで向きを変えられます。ピンの位置を直すときは「地図」へ。</div><div class="svmini" title="ピンの場所"></div>';
+  sv.innerHTML = '<iframe title="道から見た様子" loading="lazy" allow="accelerometer; gyroscope; fullscreen" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe><div class="svnote">ピンの近くの道から見た様子です。ピンの方向を向いて開きます（左下の地図：青＝ピン、オレンジ＝見ている場所）。ドラッグで向きを変えられます。ピンの位置を直すときは「地図」へ。</div><div class="svmini" title="ピンの場所"></div><button type="button" class="svminix" title="小さな地図を閉じる">×</button>';
+  sv.querySelector(".svminix").onclick = () => sv.classList.add("nomini"); // 小さな地図は×で閉じられる（道から見るを開き直すと戻る）
   box.appendChild(sv); L.DomEvent.disableClickPropagation(sv); L.DomEvent.disableScrollPropagation(sv);
   const frame = sv.querySelector("iframe");
   let key = "", mode = "map", svAt = "", mini = null, miniPin = null;
@@ -178,7 +179,7 @@ const LandView = (() => {
     if (svAt === at) frame.src = src;
   }
   let miniCam = null, camAt = null;
-  function miniShow(ll) { // 道から見る景色にはピンを描けないので、隅の小さな地図でピンの場所を示す
+  function miniShow(ll) { sv.classList.remove("nomini"); // 道から見る景色にはピンを描けないので、隅の小さな地図でピンの場所を示す
     if (!mini) {
       mini = L.map(sv.querySelector(".svmini"), { zoomControl:false, attributionControl:false, dragging:false, scrollWheelZoom:false, doubleClickZoom:false, boxZoom:false, keyboard:false, touchZoom:false });
       L.tileLayer(base ? base._url : "https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png", { maxZoom:18 }).addTo(mini);
