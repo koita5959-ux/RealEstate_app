@@ -45,22 +45,7 @@
       </div>
     </section>
 
-    <section id="bot" class="section section-tint bot2" data-read="skip">
-      <div class="bot2-grid">
-        <div class="bot2-side"><p class="section-kicker">AI CONSULTATION</p><h2>土地のこと、<br>地図から相談できます</h2>
-          <p class="lead">場所に印をつけるだけで、AIがお客様の土地やご事情を伺い、内容を整理したうえで担当者へおつなぎします。</p>
-          <ol class="bot2-steps"><li><b>地図でピンを立てる</b><span>市区町村を選び、土地の場所を示します。</span></li><li><b>いくつかの質問に答える</b><span>道との関係など、選ぶだけで進みます。</span></li><li><b>AIと相談する</b><span>公開データをもとに、考えを整理します。</span></li><li><b>担当者へつなぐ</b><span>相談内容を添えて、お問い合わせできます。</span></li></ol>
-          <p class="bot2-note">24時間いつでも、ご自身のペースでお試しいただけます。</p>
-        </div>
-        
-      </div>
-      <details class="bot-modes bot2-demo"><summary>このチャットボットは、３種のモードが用意されています（デモ切替）</summary>
-          <ul>
-            <li><a class="bot-mode-btn" href="../pr-fudosan/1_select_try.html" target="_blank" rel="noopener">TYPE1</a><span>HP情報を読み取り選択式ボタンを初期状態で読み取りその修正を踏まえ実装できる（ランニングコスト０円）</span></li>
-            <li><a class="bot-mode-btn" href="../pr-fudosan/2_talk_try.html" target="_blank" rel="noopener">TYPE2</a><span>HP情報を読み取り初期値を修正し実装します。対話型セッションとしてAI利用契約が別途必要です</span></li>
-            <li><a class="bot-mode-btn" href="../pr-fudosan/3_ai_try.html" target="_blank" rel="noopener">TYPE3</a><span>HP情報を読み取り初期値を修正し実装します。ボタンと対話の複合でサイト業者側の選択を踏まえた回答を意図し対話を誘導する流れが企画できます。AI利用契約が別途必要です。</span></li>
-          </ul><p class="bot-modes-note">※この３種の機能テストは、URLの指定ができるので、ボットセッションテストも指定HPを想定したシミュレーションが可能です</p></details>
-    </section>
+    
 
     <section id="listings" class="section">
       <div class="container"><p class="section-kicker">PROPERTIES</p><h2>物件情報</h2>
@@ -90,12 +75,22 @@
       </form></div>
     </section>
   </main>
-  <aside class="bot-dock" id="bot-dock"><div class="bot2-win"><div class="bot2-bar"><span class="bot2-avatar" aria-hidden="true">AI</span><span><b>AI相談窓口</b><small><i></i>ご相談受付中</small></span></div><div class="bot-slot-wrap"><div id="bot-slot" aria-label="AI相談ボット"></div></div></div><button type="button" class="bot-dock-close" aria-label="閉じる">×</button></aside><button type="button" class="bot-dock-open">AIに相談する</button>
+  <aside class="bot-dock" id="bot" data-read="skip"><div class="dock-win">
+    <div class="dock-top"><p class="section-kicker">AI CONSULTATION</p><h2>AI利用によるセッションにも対応したチャットボット</h2>
+      <p class="dock-lead">AIボットが、お客様の土地やご事情を伺い、内容を整理したうえで担当者へおつなぎします。</p>
+      <div class="dock-features"><div><b>地図から始められます</b><p>場所を示すだけで、土地や周辺のことを相談できます。</p></div><div><b>公開データをもとにお話しします</b><p>土地に関する公開情報をもとに、考えを整理します。</p></div><div><b>24時間いつでも</b><p>気になったときに、ご自身のペースでお試しいただけます。</p></div><div><b>担当者へつながります</b><p>ご相談の最後は、お問い合わせへお進みいただけます。</p></div></div></div>
+    <div class="bot-slot-wrap"><div id="bot-slot" aria-label="AI相談ボット"></div></div>
+    <div class="dock-foot bot-modes"><p class="bot-modes-head">このチャットボットは、３種のモードが用意されています</p><ul>
+            <li><a class="bot-mode-btn" href="../pr-fudosan/1_select_try.html" target="_blank" rel="noopener">TYPE1</a><span>HP情報を読み取り選択式ボタンを初期状態で読み取りその修正を踏まえ実装できる（ランニングコスト０円）</span></li>
+            <li><a class="bot-mode-btn" href="../pr-fudosan/2_talk_try.html" target="_blank" rel="noopener">TYPE2</a><span>HP情報を読み取り初期値を修正し実装します。対話型セッションとしてAI利用契約が別途必要です</span></li>
+            <li><a class="bot-mode-btn" href="../pr-fudosan/3_ai_try.html" target="_blank" rel="noopener">TYPE3</a><span>HP情報を読み取り初期値を修正し実装します。ボタンと対話の複合でサイト業者側の選択を踏まえた回答を意図し対話を誘導する流れが企画できます。AI利用契約が別途必要です。</span></li>
+          </ul><p class="bot-modes-note">※この３種の機能テストは、URLの指定ができるので、ボットセッションテストも指定HPを想定したシミュレーションが可能です</p></div>
+  </div><button type="button" class="bot-dock-close" aria-label="閉じる">×</button></aside><button type="button" class="bot-dock-open">AIに相談する</button>
   <footer id="footer"><div class="container footer-inner"><p class="brand">AIボット<span>不動産</span></p><p>このサイトの運営・お問い合わせ先：{{DEVELOPER}}<br>{{DEVELOPER_INFO}}</p><small>© AI Bot Real Estate. All Rights Reserved.</small></div></footer>
   <div class="inquiry-done" hidden><div><p>メールをお預かりしました。<br>確認後、担当者からご連絡します。</p><button type="button">OK</button></div></div>
 <script>
 // 右の相談欄：広い画面は常に表示、狭い画面はボタンで開閉
-(function(){var d=document.getElementById("bot-dock");document.querySelector(".bot-dock-open").onclick=function(){d.classList.add("open")};document.querySelector(".bot-dock-close").onclick=function(){d.classList.remove("open")};document.querySelectorAll("a[href=\"#bot\"]").forEach(function(x){x.addEventListener("click",function(){d.classList.add("open")})})})();
+(function(){var d=document.getElementById("bot");document.querySelector(".bot-dock-open").onclick=function(){d.classList.add("open")};document.querySelector(".bot-dock-close").onclick=function(){d.classList.remove("open")};document.querySelectorAll("a[href=\"#bot\"]").forEach(function(x){x.addEventListener("click",function(){d.classList.add("open")})})})();
 </script>
 <script>
 // ボットの枠：?type=1|2|3（初期はタイプ3）。?mine=1＝管理画面から来た＝このブラウザの設定で動かす。なければサンプルHPの初期状態（site=bot）
@@ -114,7 +109,7 @@
   document.getElementById("bot-slot").appendChild(f);
   var here = location.origin + location.pathname + (q.get("r") ? "?r=" + encodeURIComponent(q.get("r")) : ""); // TYPE ボタン：このサンプルHPのURLを持ってお試し設定を開き、読み込む
   document.querySelectorAll(".bot-mode-btn").forEach(function (a) { a.href = a.getAttribute("href").split("?")[0] + "?url=" + encodeURIComponent(here) + (reg && reg !== "地域" ? "&area=" + encodeURIComponent(reg) : ""); });
-  if (location.hash === "#bot") setTimeout(function () { document.getElementById("bot").scrollIntoView(); }, 50);
+  if (location.hash === "#bot") document.getElementById("bot").classList.add("open");
 })();
 </script>
 <script>
