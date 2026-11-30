@@ -93,6 +93,7 @@ try { if (!/[?&]by=/.test(location.search) && localStorage.getItem("reBy") === "
         const q = [...document.querySelectorAll("#inq")].filter(x => x.parentElement !== foot);
         if (!q.length) return;
         foot.innerHTML = ""; foot.appendChild(q[q.length - 1]); q.slice(0, -1).forEach(x => x.remove());
+        const b = foot.querySelector("button.inq"); if (b) b.textContent = "ここまでの内容でメールで問合せ"; // 枠の中は1行に収まる短い文言に（ユーザー 11-30）
       };
       new MutationObserver(move).observe(document.querySelector(".wrap") || document.body, { childList:true, subtree:true });
       move();
