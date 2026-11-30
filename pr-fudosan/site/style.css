@@ -33,3 +33,5 @@ nav a{white-space:nowrap}@media(max-width:1500px){.header-inner{gap:14px}nav{gap
 .bot-dock{width:var(--dock,480px)}@media(min-width:1200px){body{padding-right:var(--dock,480px)}}
 .dock-grip{position:absolute;left:0;top:0;bottom:0;width:12px;cursor:col-resize;z-index:2}.dock-grip:after{content:"";position:absolute;left:3px;top:50%;width:5px;height:56px;margin-top:-28px;border-radius:3px;background:#9fb6c6}.dock-grip:hover:after,.dragging .dock-grip:after{background:var(--navy)}.dragging{cursor:col-resize;user-select:none}.dragging iframe{pointer-events:none}
 @media(max-width:1199px){.dock-grip{display:none}}
+/* 上下の固定をやめる（11-30）：右の欄全体を1本でスクロール。ボットは画面の高さいっぱい（中は地図ごと会話がスクロール） */
+.dock-win{overflow-y:auto;overscroll-behavior:contain}.bot-dock .bot-slot-wrap{flex:none;height:calc(100vh - 40px);height:calc(100dvh - 40px)}
