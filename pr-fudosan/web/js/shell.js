@@ -91,10 +91,10 @@ try { if (!/[?&]by=/.test(location.search) && localStorage.getItem("reBy") === "
       const foot = document.createElement("div"); foot.id = "dockFoot"; document.body.appendChild(foot);
       const move = () => { // 問い合わせの帯（#inq）は描き直しのたびに作られるので、そのつど下へ移す
         const q = [...document.querySelectorAll("#inq")].filter(x => x.parentElement !== foot);
-        const b0 = foot.querySelector("button.inq"); if (b0 && b0.textContent !== "ここまでの内容でメールで問合せ") b0.textContent = "ここまでの内容でメールで問合せ";
+        const b0 = foot.querySelector("button.inq"); if (b0 && b0.textContent !== "このままの内容でメール問合わせをする") b0.textContent = "このままの内容でメール問合わせをする";
         if (!q.length) return;
         foot.innerHTML = ""; foot.appendChild(q[q.length - 1]); q.slice(0, -1).forEach(x => x.remove());
-        const b = foot.querySelector("button.inq"); if (b) b.textContent = "ここまでの内容でメールで問合せ"; // 枠の中は1行に収まる短い文言に（ユーザー 11-30）
+        const b = foot.querySelector("button.inq"); if (b) b.textContent = "このままの内容でメール問合わせをする"; // 枠の中は1行に収まる短い文言に（ユーザー 11-30）
       };
       new MutationObserver(move).observe(document.querySelector(".wrap") || document.body, { childList:true, subtree:true });
       new MutationObserver(move).observe(foot, { childList:true, subtree:true }); // 移したあとに中身が描き直されても短い文言に
