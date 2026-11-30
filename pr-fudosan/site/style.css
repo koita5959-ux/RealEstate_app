@@ -37,3 +37,8 @@ nav a{white-space:nowrap}@media(max-width:1500px){.header-inner{gap:14px}nav{gap
 .dock-win{overflow-y:auto;overscroll-behavior:contain}.bot-dock .bot-slot-wrap{flex:none;height:calc(100vh - 40px);height:calc(100dvh - 40px)}
 /* スクロールバーは出さない（ポインターを合わせた所だけホイールで動く） */
 .dock-win{scrollbar-width:none}.dock-win::-webkit-scrollbar{display:none}
+/* 幅で消さない（11-30）：900px以上は右に固定（初期は画面の42%・最大480px）、900px未満は最初の写真の直後に普通の欄として並べる */
+.bot-dock{width:var(--dock,min(480px,42vw))}.bot-dock-open{display:none!important}
+@media(min-width:900px){.bot-dock{display:flex!important}body{padding-right:var(--dock,min(480px,42vw))}.dock-grip{display:block}.bot-dock-close{display:none!important}}
+@media(max-width:899px){body{padding-right:0}.bot-dock{position:static;display:flex!important;width:auto;height:auto;padding:16px}.dock-win{overflow:visible}.bot-dock .bot-slot-wrap{height:85vh;height:85dvh}.dock-grip,.bot-dock-close{display:none!important}}
+@media(min-width:900px) and (max-width:1399px){nav{display:none}.tel{margin-left:auto}}
