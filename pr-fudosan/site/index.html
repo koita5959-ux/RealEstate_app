@@ -52,7 +52,7 @@
           <ol class="bot2-steps"><li><b>地図でピンを立てる</b><span>市区町村を選び、土地の場所を示します。</span></li><li><b>いくつかの質問に答える</b><span>道との関係など、選ぶだけで進みます。</span></li><li><b>AIと相談する</b><span>公開データをもとに、考えを整理します。</span></li><li><b>担当者へつなぐ</b><span>相談内容を添えて、お問い合わせできます。</span></li></ol>
           <p class="bot2-note">24時間いつでも、ご自身のペースでお試しいただけます。</p>
         </div>
-        <div class="bot2-win"><div class="bot2-bar"><span class="bot2-avatar" aria-hidden="true">AI</span><span><b>AI相談窓口</b><small><i></i>ご相談受付中</small></span></div><div class="bot-slot-wrap"><div id="bot-slot" aria-label="AI相談ボット"></div></div></div>
+        
       </div>
       <details class="bot-modes bot2-demo"><summary>このチャットボットは、３種のモードが用意されています（デモ切替）</summary>
           <ul>
@@ -90,8 +90,13 @@
       </form></div>
     </section>
   </main>
+  <aside class="bot-dock" id="bot-dock"><div class="bot2-win"><div class="bot2-bar"><span class="bot2-avatar" aria-hidden="true">AI</span><span><b>AI相談窓口</b><small><i></i>ご相談受付中</small></span></div><div class="bot-slot-wrap"><div id="bot-slot" aria-label="AI相談ボット"></div></div></div><button type="button" class="bot-dock-close" aria-label="閉じる">×</button></aside><button type="button" class="bot-dock-open">AIに相談する</button>
   <footer id="footer"><div class="container footer-inner"><p class="brand">AIボット<span>不動産</span></p><p>このサイトの運営・お問い合わせ先：{{DEVELOPER}}<br>{{DEVELOPER_INFO}}</p><small>© AI Bot Real Estate. All Rights Reserved.</small></div></footer>
   <div class="inquiry-done" hidden><div><p>メールをお預かりしました。<br>確認後、担当者からご連絡します。</p><button type="button">OK</button></div></div>
+<script>
+// 右の相談欄：広い画面は常に表示、狭い画面はボタンで開閉
+(function(){var d=document.getElementById("bot-dock");document.querySelector(".bot-dock-open").onclick=function(){d.classList.add("open")};document.querySelector(".bot-dock-close").onclick=function(){d.classList.remove("open")};document.querySelectorAll("a[href=\"#bot\"]").forEach(function(x){x.addEventListener("click",function(){d.classList.add("open")})})})();
+</script>
 <script>
 // ボットの枠：?type=1|2|3（初期はタイプ3）。?mine=1＝管理画面から来た＝このブラウザの設定で動かす。なければサンプルHPの初期状態（site=bot）
 (function () {
