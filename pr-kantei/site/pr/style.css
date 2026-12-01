@@ -12,3 +12,6 @@
 /* 鑑定士版（11-24）：タイプは2つ。画像はサンプルHPのイラストを使う */
 .type-cards{grid-template-columns:repeat(2,1fr)}@media(max-width:760px){.type-cards{grid-template-columns:1fr}}
 .problem-content img,.solution-content img{background:#eef0e6;object-fit:contain}
+
+/* 締めの一文は句の切れ目でだけ折り返す（12-02） */.closing-copy{white-space:nowrap}.mail-img{display:inline-block;line-height:0}.mail-img img{height:1.35em;width:auto;vertical-align:-.42em}
+@media(min-width:901px){.closing-inner{grid-template-columns:auto 1fr auto}}

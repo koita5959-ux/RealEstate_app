@@ -25,6 +25,13 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 
 function conf() { try { return JSON.parse(fs.readFileSync(CONF, "utf8")); } catch { return {}; } }
 
+// メールアドレスを文字でなく SVG の画像にする（ページの文字として拾われないように）。押すと href へ
+function mailImg(mail, href) {
+  const fs_ = 16, w = Math.ceil(mail.length * fs_ * 0.6);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${fs_ + 6}" viewBox="0 0 ${w} ${fs_ + 6}"><text x="0" y="${fs_ + 1}" font-family="Noto Sans JP,Hiragino Sans,Yu Gothic,Meiryo,sans-serif" font-size="${fs_}" font-weight="700" fill="#ffffff" textLength="${w}" lengthAdjust="spacingAndGlyphs">${esc(mail)}</text></svg>`;
+  return `<a class="mail-img" href="${esc(href)}" title="お問い合わせへ"><img alt="お問い合わせ用メールアドレス" src="data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}"></a>`;
+}
+
 // page：空＝サンプルHP、"pr"＝広告ページ、"kantei"＝鑑定士版のサンプルHP、"kantei-pr"＝その広告ページ。どちらも ?r= を引き継いで行き来する
 export function renderSample(r, page) {
   const c = conf(), dev = esc(c.developer || "開発元（準備中）");
@@ -32,7 +39,8 @@ export function renderSample(r, page) {
   const rq = loadRegions().has(r) ? `?r=${encodeURIComponent(r)}` : "";
   if (page === "pr" || page === "kantei-pr") {
     const top = "../" + rq;
-    return fs.readFileSync(page === "pr" ? PR : PR_KANTEI, "utf8").replaceAll("{{DEVELOPER}}", dev).replaceAll("{{DEVELOPER_INFO}}", info).replaceAll("{{SAMPLE_URL}}", top + "#bot").replaceAll("{{CONTACT_URL}}", top + "#contact");
+    const infoPr = [c.tel && esc("Tel." + c.tel), c.address && esc(c.address), c.mail && "Mail: " + mailImg(c.mail, top + "#contact")].filter(Boolean).join("<br>"); // 1行ずつ（横にあふれないように） // 広告ページのメールは画像にして「問い合わせる」と同じ行き先へ（12-02）
+    return fs.readFileSync(page === "pr" ? PR : PR_KANTEI, "utf8").replaceAll("{{DEVELOPER}}", dev).replaceAll("{{DEVELOPER_INFO}}", infoPr).replaceAll("{{SAMPLE_URL}}", top + "#bot").replaceAll("{{CONTACT_URL}}", top + "#contact");
   }
   let html = fs.readFileSync(page === "kantei" ? SITE_KANTEI : SITE, "utf8").replaceAll("{{DEVELOPER}}", dev).replaceAll("{{DEVELOPER_INFO}}", info).replaceAll("{{PR_URL}}", "pr/" + rq);
   const name = loadRegions().get(r);
@@ -43,11 +51,11 @@ export function renderSample(r, page) {
   return html.replaceAll("{{REGION}}", "地域");
 }
 
-export function logSample(dataDir, req, r, k, by, known, page) {
+export function logSample(dataDir, req, r, k, by, known, page, geo) {
   const ip = String(req.headers["x-real-ip"] || req.socket.remoteAddress || "");
   const who = crypto.createHash("sha256").update(ip).digest("hex").slice(0, 12);
   const day = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Tokyo" });
-  const row = { ts: new Date().toISOString(), who, by: by || "visitor", r: r || null, known, k: k || null, ...(page ? { page } : {}) };
+  const row = { ts: new Date().toISOString(), who, by: by || "visitor", r: r || null, known, k: k || null, ...(page ? { page } : {}), ...(geo ? { geo } : {}) }; // geo＝?r= がなく IP から決めた地区
   try { fs.appendFileSync(path.join(dataDir, `sample-${day}.jsonl`), JSON.stringify(row) + "\n", { mode: 0o600 }); }
   catch (e) { console.error("sample log failed:", e.message); }
 }

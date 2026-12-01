@@ -631,6 +631,7 @@ async function handleLand(req, res, url) {
 }
 
 import { renderSample, logSample, regionKnown } from "./sample.js";
+import { regionOfIp } from "./geoip.js";
 import { sendMail, MAIL_TO } from "./mail.js";
 // 問い合わせをメールで送る（ボットの3タイプ・サンプルHPのフォーム）。店へ1通＋メールがあれば控えを客へ1通。
 // 記録には送ったこと・種類・成否だけ残す（お名前・連絡先・本文は残さない。中身は届いたメールで見る）
@@ -683,8 +684,9 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "GET" && url.pathname === "/api/sample") {
       const clip2 = (v) => String(v ?? "").slice(0, 32).replace(/[^\w.-]/g, "");
       const r = clip2(url.searchParams.get("r")), k = clip2(url.searchParams.get("k")), by = clip2(url.searchParams.get("by")), page = ["pr", "kantei", "kantei-pr"].includes(url.searchParams.get("page")) ? url.searchParams.get("page") : "";
-      let html; try { html = renderSample(r, page); } catch { return send(res, 500, { error: "sample_missing" }); }
-      logSample(DATA_DIR, req, r, k, by, regionKnown(r), page);
+      const geo = regionKnown(r) ? null : regionOfIp(req.headers["x-real-ip"] || req.socket.remoteAddress); // ?r= がないときは見た人の地域（IP から推定、12-02）。広告ページの「サンプルで試す」にも引き継ぐ
+      let html; try { html = renderSample(geo || r, page); } catch { return send(res, 500, { error: "sample_missing" }); }
+      logSample(DATA_DIR, req, r, k, by, regionKnown(r), page, geo);
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" });
       return res.end(html);
     }
