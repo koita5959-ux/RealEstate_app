@@ -11,3 +11,4 @@
 
 /* 締めの一文は句の切れ目でだけ折り返す（12-02） */.closing-copy{white-space:nowrap}.mail-img{display:inline-block;line-height:0}.mail-img img{height:1.35em;width:auto;vertical-align:-.42em}
 @media(min-width:901px){.closing-inner{grid-template-columns:auto 1fr auto}}
+.mail-line{display:inline-flex;align-items:center;gap:.35em}.mail-line .mail-img img{vertical-align:0;display:block}

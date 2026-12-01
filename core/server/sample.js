@@ -28,7 +28,7 @@ function conf() { try { return JSON.parse(fs.readFileSync(CONF, "utf8")); } catc
 // メールアドレスを文字でなく SVG の画像にする（ページの文字として拾われないように）。押すと href へ
 function mailImg(mail, href) {
   const fs_ = 16, w = Math.ceil(mail.length * fs_ * 0.6);
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${fs_ + 6}" viewBox="0 0 ${w} ${fs_ + 6}"><text x="0" y="${fs_ + 1}" font-family="Noto Sans JP,Hiragino Sans,Yu Gothic,Meiryo,sans-serif" font-size="${fs_}" font-weight="700" fill="#ffffff" textLength="${w}" lengthAdjust="spacingAndGlyphs">${esc(mail)}</text></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${fs_ + 6}" viewBox="0 0 ${w} ${fs_ + 6}"><text x="0" y="${(fs_ + 6) / 2}" dominant-baseline="central" font-family="Noto Sans JP,Hiragino Sans,Yu Gothic,Meiryo,sans-serif" font-size="${fs_}" font-weight="700" fill="#ffffff" textLength="${w}" lengthAdjust="spacingAndGlyphs">${esc(mail)}</text></svg>`;
   return `<a class="mail-img" href="${esc(href)}" title="お問い合わせへ"><img alt="お問い合わせ用メールアドレス" src="data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}"></a>`;
 }
 
@@ -39,7 +39,7 @@ export function renderSample(r, page) {
   const rq = loadRegions().has(r) ? `?r=${encodeURIComponent(r)}` : "";
   if (page === "pr" || page === "kantei-pr") {
     const top = "../" + rq;
-    const infoPr = [c.tel && esc("Tel." + c.tel), c.address && esc(c.address), c.mail && "Mail: " + mailImg(c.mail, top + "#contact")].filter(Boolean).join("<br>"); // 1行ずつ（横にあふれないように） // 広告ページのメールは画像にして「問い合わせる」と同じ行き先へ（12-02）
+    const infoPr = [c.tel && esc("Tel." + c.tel), c.address && esc(c.address), c.mail && `<span class="mail-line">Mail: ${mailImg(c.mail, top + "#contact")}</span>`].filter(Boolean).join("<br>"); // 1行ずつ（横にあふれないように） // 広告ページのメールは画像にして「問い合わせる」と同じ行き先へ（12-02）
     return fs.readFileSync(page === "pr" ? PR : PR_KANTEI, "utf8").replaceAll("{{DEVELOPER}}", dev).replaceAll("{{DEVELOPER_INFO}}", infoPr).replaceAll("{{SAMPLE_URL}}", top + "#bot").replaceAll("{{CONTACT_URL}}", top + "#contact");
   }
   let html = fs.readFileSync(page === "kantei" ? SITE_KANTEI : SITE, "utf8").replaceAll("{{DEVELOPER}}", dev).replaceAll("{{DEVELOPER_INFO}}", info).replaceAll("{{PR_URL}}", "pr/" + rq);
