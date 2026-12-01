@@ -30,7 +30,8 @@ async function goStep(i, lead) { // ③の前：設問の事実の文はつな�
   inquiryBar();
   saveSession();
   function inq(row, q, kind) {
-    const b = t1Btn(T1_INQ, "ピンの場所・土地の様子・選んだ道を添えます", kind === "final" ? "final" : "mail");
+    const b = window.RE_EMBED ? t1Btn("このままの内容でメール問合わせをする", "", kind === "final" ? "final" : "mail") /* 枠の中は下の欄と同じ短い1行（12-02） */
+      : t1Btn(T1_INQ, "ピンの場所・土地の様子・選んだ道を添えます", kind === "final" ? "final" : "mail");
     b.onclick = () => { t1Done(row, b); t1Mail(NUM[q - 1], kind); }; row.appendChild(b);
   }
   function step(list, q, trail) { // q は記録の番号（表示は q−1：4＝③）。trail＝③からここまでに選んだ節

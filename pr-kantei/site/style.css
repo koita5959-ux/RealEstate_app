@@ -177,3 +177,6 @@ nav{gap:22px}nav a{font-size:13.5px;white-space:nowrap;letter-spacing:.02em}.hea
 nav a{white-space:nowrap}@media(min-width:900px) and (max-width:1399px){nav{display:none}.tel{margin-left:auto}}
 @media(max-width:899px){body{padding-right:0}.bot-dock{position:static;width:auto;padding:16px}.dock-win{overflow:visible}#bot.bot-dock .bot-slot-wrap{height:85vh;height:85dvh}.dock-grip{display:none}}
 @media(min-width:900px) and (max-width:1499px){nav{display:none}.tel{margin-left:auto}}
+
+/* 900px未満（1カラム）はボットを画面の幅いっぱいに（ドラッグした幅を持ち込まない・12-02） */
+@media(max-width:899px){.bot-dock{width:auto!important}}

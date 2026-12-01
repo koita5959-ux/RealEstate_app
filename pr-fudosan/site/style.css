@@ -51,3 +51,6 @@ nav a{white-space:nowrap}@media(max-width:1500px){.header-inner{gap:14px}nav{gap
 .dock-top{padding:12px 16px 12px}.dock-top h2{font-size:20px;margin:2px 0 4px}.dock-lead{font-size:13px;line-height:1.6;margin:0 0 8px}
 .dock-chips{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:5px}.dock-chips li{padding:4px 6px 4px 20px;position:relative;background:#fff;border:1px solid #c3d6e3;border-radius:4px;color:var(--navy);font-size:12px;font-weight:700;line-height:1.4;white-space:nowrap}.dock-chips li:before{content:"✓";position:absolute;left:7px;color:var(--gold)}
 #bot.bot-dock .bot-slot-wrap{margin:0}
+
+/* 900px未満（1カラム）はボットを画面の幅いっぱいに（ドラッグした幅を持ち込まない・12-02） */
+@media(max-width:899px){.bot-dock{width:auto!important}}
