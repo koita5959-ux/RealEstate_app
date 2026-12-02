@@ -28,9 +28,11 @@ services:
       SMTP_PORT: "1025"
       MAIL_FROM: realestate@media-house.jp # 差出人（11-27 決定）
       MAIL_TO: realestate@media-house.jp   # 問い合わせの宛先（11-27 決定）。開発中は MailHog が受け止め、外へは出ない
+      MASTER_URL: http://192.168.0.123:5119 # RealEstate_Master（送り先の印 k → 会社名を聞く。開発利用状況の「誰」）
       # DISABLED: "1"            # 停止スイッチ（data/DISABLED というファイルでも止まる）
     secrets:
       - anthropic_api_key
+      - master_password  # RealEstate_Master の画面のパスワード（会社名を聞くときに使う）
       - admin_password   # 開発者向け管理画面（/api/admin/）の入口。ユーザー名は admin
       - reinfolib_api_key # 不動産情報ライブラリ。空のあいだは見本の値
       - google_maps_embed_key # ストリートビューの埋め込み。サイトを限定したキー（画面に渡す）
@@ -54,6 +56,8 @@ services:
     restart: unless-stopped
 
 secrets:
+  master_password:
+    file: ./secrets/master_password.txt
   anthropic_api_key:
     file: ./secrets/anthropic_api_key.txt
   admin_password:

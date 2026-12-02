@@ -296,6 +296,8 @@ function parseBody(body) {
   };
 }
 
+// 送り先の印 k（RealEstate_Master の「送る」がつくる）。あれば記録に足す
+const kOf = (b) => { const k = String(b?.k ?? "").replace(/[^\w-]/g, "").slice(0, 32); return k ? { k } : {}; };
 function send(res, code, obj) {
   const s = JSON.stringify(obj);
   res.writeHead(code, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
@@ -441,7 +443,7 @@ async function handleShopMenu(req, res) {
     listings(target, { lookup: (la, ln) => around.lookupArea(la, ln), dataDir: DATA_DIR, limitMs: 35000 }).catch(() => ({ areas: [] }))]); // HPの物件の地区＝借りる側の「地域重視」の⑤
   r.areas = li.areas || [];
   const ts = new Date().toISOString();
-  writeLog({ ts, who, type: "shopmenu", url: target, by: clip(b.by, 32) || "visitor", sid: "menu-" + ts.replace(/\D/g, "").slice(0, 17),
+  writeLog({ ts, who, type: "shopmenu", url: target, by: clip(b.by, 32) || "visitor", ...kOf(b), sid: "menu-" + ts.replace(/\D/g, "").slice(0, 17),
     status: r.error ? "unreadable" : "ok", items: r.items.length, costUsd: 0, ms: Date.now() - t0 });
   return send(res, 200, { ...r, ms: Date.now() - t0 });
 }
@@ -455,7 +457,7 @@ async function handleShopRead(req, res) {
   const target = clip(b && b.url, 500);
   if (!/^https?:\/\//i.test(target)) return send(res, 400, { error: "bad_url" });
   const ts = new Date().toISOString(), by = clip(b.by, 32) || "visitor";
-  const base = { ts, who, model: MODEL, type: "shopread", url: target, by, sid: "read-" + ts.replace(/\D/g, "").slice(0, 17) }; // 1回ずつ別の行（開発利用状況）
+  const base = { ts, who, model: MODEL, type: "shopread", url: target, by, ...kOf(b), sid: "read-" + ts.replace(/\D/g, "").slice(0, 17) }; // 1回ずつ別の行（開発利用状況）
   const hit = readCache.get(target); // 同じURLは、その日のうちなら前の結果を使う（費用0）。force で読み直す
   if (hit && !b.force && hit.day === today()) {
     writeLog({ ...base, status: "cached", costUsd: 0, ms: Date.now() - t0 });
@@ -533,7 +535,7 @@ async function handleEvent(req, res) {
   const data = {};
   if (b.data && typeof b.data === "object") for (const [k, v] of Object.entries(b.data).slice(0, 8)) data[clip(k, 20)] = typeof v === "number" || typeof v === "boolean" ? v : clip(v, 80);
   try {
-    fs.appendFileSync(path.join(DATA_DIR, `events-${today()}.jsonl`), JSON.stringify({ ts: new Date().toISOString(), who, sid: clip(b.sid, 64) || "no-sid", by: clip(b.by, 32) || "visitor", type: b.type, ...(b.screen === "talk" || b.screen === "select" ? { screen: b.screen } : {}), data }) + "\n", { mode: 0o600 });
+    fs.appendFileSync(path.join(DATA_DIR, `events-${today()}.jsonl`), JSON.stringify({ ts: new Date().toISOString(), who, sid: clip(b.sid, 64) || "no-sid", by: clip(b.by, 32) || "visitor", ...kOf(b), type: b.type, ...(b.screen === "talk" || b.screen === "select" ? { screen: b.screen } : {}), data }) + "\n", { mode: 0o600 });
   } catch (e) { console.error("event write failed:", e.message); }
   touchSnap();
   return send(res, 204, {});

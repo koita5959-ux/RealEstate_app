@@ -150,12 +150,13 @@ addEventListener("load", function () { if (/^#(bot|contact)$/.test(location.hash
   var p = new URLSearchParams({ embed:"1" });
   if (!mine) { p.set("site", "kantei"); if (reg && reg !== "地域") p.set("area", reg); }
   if (q.get("by")) p.set("by", q.get("by"));
+  if (q.get("k")) p.set("k", q.get("k")); // 送り先の印（記録に残す）
   p.set("now", "表示中：" + { "1":"TYPE1", "2":"TalkSession", "3":"MultiSession" }[t] + (mine ? "（お試し設定の設定）" : "（このサンプルHPの初期状態）"));
   var f = document.createElement("iframe");
   f.src = "../pr-kantei/" + file + "?" + p.toString(); f.title = "AI相談ボット（" + { "1":"TYPE1", "2":"TalkSession", "3":"MultiSession" }[t] + "）"; f.loading = "eager";
   document.getElementById("bot-slot").appendChild(f);
   var here = location.origin + location.pathname + (q.get("r") ? "?r=" + encodeURIComponent(q.get("r")) : ""); // TYPE ボタン：このサンプルHPのURLを持ってお試し設定を開き、読み込む
-  document.querySelectorAll(".bot-mode-btn").forEach(function (a) { a.href = a.getAttribute("href").split("?")[0] + "?url=" + encodeURIComponent(here) + (reg && reg !== "地域" ? "&area=" + encodeURIComponent(reg) : ""); });
+  document.querySelectorAll(".bot-mode-btn").forEach(function (a) { a.href = a.getAttribute("href").split("?")[0] + "?url=" + encodeURIComponent(here) + (reg && reg !== "地域" ? "&area=" + encodeURIComponent(reg) : "") + (q.get("k") ? "&k=" + encodeURIComponent(q.get("k")) : ""); });
   
 });
 </script>

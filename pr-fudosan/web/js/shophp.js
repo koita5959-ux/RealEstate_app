@@ -98,7 +98,7 @@ async function readShopHP0(url) {
     try { const t = await (await fetch(url, { signal:AbortSignal.timeout(8000) })).text(); const m = t.match(/data-region-line>([^<]*)</); if (m) area = m[1].replace(/ほか$/, "").replace(/^地域$/, "").trim(); } catch (e) { /* 取れなければ前の地区名 */ }
     return { hp:{ ...SHOP_HP_BOT, url, area, sample:false }, msg:"サンプルHP「AIボット不動産」を読み取りました（費用0）。" }; }
   const by = new URLSearchParams(location.search).get("by") || "visitor", force = READ_LAST_CACHED === url;
-  const r = await fetch("../api/shopread", { method:"POST", headers:{ "Content-Type":"application/json" }, body:JSON.stringify({ url, by, force }), signal:AbortSignal.timeout(150000) });
+  const r = await fetch("../api/shopread", { method:"POST", headers:{ "Content-Type":"application/json" }, body:JSON.stringify({ url, by, force, k:window.RE_K || "" }), signal:AbortSignal.timeout(150000) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) return { err:true, msg:{ daily_cap:"今日の費用の上限に達しています。", rate_limited:"続けて押されています。少し待ってください。", busy:"混み合っています。少し待ってください。", disabled:"いまAIは止めてあります。", no_key:"APIの鍵が設定されていません。" }[j.error] || "読み取れませんでした（" + (j.detail || j.error || r.status) + "）" };
   const s = j.site || {}, p = s.picked || {};

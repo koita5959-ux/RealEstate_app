@@ -112,8 +112,8 @@
 <header id="appbar" data-current="user" data-title="TalkSession ― 土地の相談（試作）">
   <span class="appextra"><label><input type="checkbox" onchange="document.body.classList.toggle('design', this.checked)"> 設計メモ（渡したもの／開けた穴）</label></span>
 </header>
-<script src="js/shell.js?v=1202a"></script>
-<script src="js/shophp.js?v=1127c"></script>
+<script src="js/shell.js?v=1202b"></script>
+<script src="js/shophp.js?v=1202b"></script>
 <script src="js/around.js?v=1118e"></script>
 <div class="logline">入力内容を含む、機能改善のためのログを自動で記録します。開発調査に利用させていただきます。</div>
 <div class="wrap">
@@ -524,7 +524,7 @@ function ev(type, data) {
   else if (STAGE_LABEL[type]) STAGE = STAGE_LABEL[type];
   if (type !== "end") setTimeout(saveSession, 0); // 動きのたびに、利用状況と開発利用状況へ（評価する前の段階も）
   try {
-    const b = JSON.stringify({ sid:SID, by:BY, type, screen:"talk", data:data || {} }); // screen＝画面のタイプ（開発利用状況の「再表示２」）
+    const b = JSON.stringify({ sid:SID, by:BY, k:window.RE_K || "", type, screen:"talk", data:data || {} }); // screen＝画面のタイプ（開発利用状況の「再表示２」）
     if (navigator.sendBeacon) navigator.sendBeacon(EV_URL, new Blob([b], { type:"application/json" }));
     else fetch(EV_URL, { method:"POST", headers:{ "Content-Type":"application/json" }, body:b, keepalive:true });
     setTimeout(pingDev, 500); // sendBeacon は届いた時が分からないので、少し待ってから知らせる

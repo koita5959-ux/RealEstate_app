@@ -22,6 +22,24 @@ function savedVer(dir, sid) {
 }
 const IDLE_MS = 30 * 60_000; // 最後の動きから30分で「終了」とみなす
 
+// ---- 送り先の印 k → 会社名（会社名は RealEstate_Master だけが持つ。聞いた結果は10分だけ覚える） ----
+const MASTER_URL = process.env.MASTER_URL || "", MASTER_PW_FILE = process.env.MASTER_PW_FILE || "/run/secrets/master_password";
+const nameCache = new Map(); // k → { name, at }
+async function masterNames(codes) {
+  const uniq = [...new Set(codes.filter(Boolean))], now = Date.now();
+  const ask = uniq.filter((k) => !(nameCache.get(k)?.at > now - 600_000)).slice(0, 300);
+  if (ask.length && MASTER_URL) {
+    try {
+      const pw = fs.readFileSync(MASTER_PW_FILE, "utf8").trim();
+      const r = await fetch(MASTER_URL + "/send-names?codes=" + encodeURIComponent(ask.join(",")), { headers: { Authorization: "Basic " + Buffer.from("app:" + pw).toString("base64") }, signal: AbortSignal.timeout(3000) });
+      if (!r.ok) throw new Error("status " + r.status);
+      const j = await r.json();
+      for (const k of ask) nameCache.set(k, { name: j[k] || "", at: now });
+    } catch (e) { console.error("master names:", e.message); } // 聞けないときは k のまま出す
+  }
+  return new Map(uniq.map((k) => [k, nameCache.get(k)?.name || ""]));
+}
+
 // ---- 記録の読み込み ----
 function readJsonl(dir, prefix) {
   const out = [];
@@ -153,18 +171,18 @@ export function summarize(ctx) {
   // セッション（画面を開いてから閉じるまで）
   const sess = new Map();
   const S = (sid) => {
-    if (!sess.has(sid)) sess.set(sid, { sid, by: "?", started: null, last: null, screen: "ai", rounds: 0, errors: 0, rejected: 0, inTok: 0, outTok: 0, est: 0, usd: 0, fixed: true, maxQ: 0, place: "", branch: "", ended: false, events: 0, first: "", reach: -1, inqOpen: false, inqSend: false });
+    if (!sess.has(sid)) sess.set(sid, { sid, by: "?", k: "", started: null, last: null, screen: "ai", rounds: 0, errors: 0, rejected: 0, inTok: 0, outTok: 0, est: 0, usd: 0, fixed: true, maxQ: 0, place: "", branch: "", ended: false, events: 0, first: "", reach: -1, inqOpen: false, inqSend: false });
     return sess.get(sid);
   };
   const touch = (s, ts) => { if (!s.started || ts < s.started) s.started = ts; if (!s.last || ts > s.last) s.last = ts; };
   for (const t of turns) {
     if (t.type === "shopmenu") { // タイプ1の管理画面のメニュー読み取り（AIなし）。体験ではないので再表示しない
-      const s = S(t.sid || "menu-" + t.ts); touch(s, t.ts); s.by = t.by || "（記録なし）"; s.screen = "read";
+      const s = S(t.sid || "menu-" + t.ts); touch(s, t.ts); s.by = t.by || "（記録なし）"; s.k = t.k || ""; s.screen = "read";
       s.first = "メニュー読み取り：" + (t.url || "") + "（" + (t.items ?? 0) + "件・費用0）";
       continue;
     }
     if (t.type === "shopread") { // 管理画面の「読み取る」：1回ずつ別の行。URLを「最初の言葉」の欄に出す（前は sid なしで「?」の1行にまとまっていた）
-      const s = S(t.sid || "read-" + t.ts); touch(s, t.ts); s.by = t.by || "（記録なし）"; s.screen = "read";
+      const s = S(t.sid || "read-" + t.ts); touch(s, t.ts); s.by = t.by || "（記録なし）"; s.k = t.k || ""; s.screen = "read";
       s.first = "読み取り：" + (t.url || "") + (t.status === "cached" ? "（同じ日の結果を使用・費用0）" : t.status === "unreadable" ? "（読めないHP・費用0）" : "");
       if (t.status === "ok") { s.rounds++; s.inTok += t.inputTokens || 0; s.outTok += t.outputTokens || 0; s.est += t.est; s.usd += t.usd; s.fixed = s.fixed && t.fixed; }
       continue;
@@ -175,7 +193,7 @@ export function summarize(ctx) {
     if (t.meta) { s.maxQ = Math.max(s.maxQ, +t.meta.q || 0); if (t.meta.place) s.place = t.meta.place; if (t.meta.branch) s.branch = t.meta.branch; }
   }
   for (const e of events) {
-    const s = S(e.sid || "no-sid"); touch(s, e.ts); s.events++; if (s.by === "?") s.by = e.by || "?"; if (e.screen === "talk" || e.screen === "select") s.screen = e.screen;
+    const s = S(e.sid || "no-sid"); touch(s, e.ts); s.events++; if (s.by === "?") s.by = e.by || "?"; if (e.k) s.k = e.k; if (e.screen === "talk" || e.screen === "select") s.screen = e.screen;
     if (e.type === "end") s.ended = true;
     const R = { open: 0, map: 1, pin: 2, evaluate: 3, choice: 3 }; // どこまで進んだか（①以降は maxQ で見る）
     if (e.type in R) s.reach = Math.max(s.reach, R[e.type]);
@@ -381,7 +399,9 @@ export async function adminHandler(req, res, url, ctx) {
     const snap = ctx.getSnapshot();
     const shared = readJson(path.join(ctx.DATA_DIR, "shared.json"), {}); // GitHub へ渡したセッション（tools/sync-owner.mjs が書く）
     let queued = []; try { queued = fs.readdirSync(path.join(ctx.DATA_DIR, "share-queue")); } catch { /* なし */ }
-    return json(200, { ...snap, shared, queued, config: { ...snap.config, spentToday: ctx.getSpent(), disabled: ctx.disabled() } });
+    const names = await masterNames(snap.sessions.map((s) => s.k));
+    const sessions = snap.sessions.map((s) => s.k ? { ...s, company: names.get(s.k) || "" } : s); // 会社名は見るときに聞くだけ（記録には k しか残さない）
+    return json(200, { ...snap, sessions, shared, queued, config: { ...snap.config, spentToday: ctx.getSpent(), disabled: ctx.disabled() } });
   }
 
   if (req.method === "GET" && url.pathname === "/api/admin/stamp") { // 開発利用状況が数秒ごとに聞く「新しい動きがあったか」（数字が変わったら読み直す）。集計はしない

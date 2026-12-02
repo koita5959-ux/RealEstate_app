@@ -37,6 +37,7 @@ try { if (!/[?&]by=/.test(location.search) && localStorage.getItem("reBy") === "
   // サンプルHPの枠の中（?embed=1）：ヘッダーと試験用の欄を隠す。?site=bot＝このブラウザの設定を使わず、サンプルHP「AIボット不動産」の初期状態で動かす
   const QS = new URLSearchParams(location.search);
   window.RE_EMBED = QS.get("embed") === "1";
+  window.RE_K = (QS.get("k") || "").replace(/[^\w-]/g, "").slice(0, 32); // 送り先の印（?k=）。覚えず、記録に付けるだけ
   // 再表示の窓（replay.html）の中（?replay=sid）：記録を読んで戻す。ほかの窓の書き換えで読み直さない（storage の合図を受けない）。11-25 ユーザー：再表示はメイン画面と管理画面を1つの窓で
   window.RE_REPLAY = QS.get("replay") || "";
   if (window.RE_REPLAY) {
@@ -192,7 +193,7 @@ try { if (!/[?&]by=/.test(location.search) && localStorage.getItem("reBy") === "
         let r = ""; try { r = localStorage.getItem("reSampleR") || ""; } catch (e) {}
         const a = document.createElement("a");
         a.className = "btn-user"; a.textContent = window.RE_TRIAL ? "この設定でサンプルHPを試す ›" : "サンプルHPで試す"; a.target = "_blank"; a.rel = "noopener";
-        a.href = new URL("../sample-kantei/", BASE).href + "?" + (r ? "r=" + encodeURIComponent(r) + "&" : "") + "type=" + TYPE[0] + "&mine=1#bot";
+        a.href = new URL("../sample-kantei/", BASE).href + "?" + (r ? "r=" + encodeURIComponent(r) + "&" : "") + "type=" + TYPE[0] + "&mine=1" + (window.RE_K ? "&k=" + encodeURIComponent(window.RE_K) : "") + "#bot";
         a.onclick = e => { if (Shell.beforeTry && Shell.beforeTry() === false) { e.preventDefault(); return false; } };
         if (window.RE_TRIAL) a.classList.add("btn-try");
         nav.prepend(a);

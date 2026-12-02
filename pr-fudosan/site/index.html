@@ -114,12 +114,13 @@ addEventListener("load", function () { if (/^#(bot|contact)$/.test(location.hash
   var p = new URLSearchParams({ embed:"1" });
   if (q.get("mine") !== "1") { p.set("site", "bot"); if (reg && reg !== "地域") p.set("area", reg); } // 普通に開いたら3タイプとも「AIボット不動産」＋?r= の地区で動かす（このブラウザのお試し設定を使わない。11-30 ユーザー）。TYPE3 の初期設定づくり（shophp.js）は枠の中でそのまま行う
   if (q.get("by")) p.set("by", q.get("by"));
+  if (q.get("k")) p.set("k", q.get("k")); // 送り先の印（記録に残す）
   p.set("now", "表示中：TYPE" + t + (q.get("mine") === "1" ? "（管理画面の設定）" : "（このサンプルHPの初期状態）")); // 枠の上の帯の右に出す（ユーザー 11-19）
   var f = document.createElement("iframe");
   f.src = "../pr-fudosan/" + file + "?" + p.toString(); f.title = "AI相談ボット（TYPE" + t + "）"; f.loading = "eager";
   document.getElementById("bot-slot").appendChild(f);
   var here = location.origin + location.pathname + (q.get("r") ? "?r=" + encodeURIComponent(q.get("r")) : ""); // TYPE ボタン：このサンプルHPのURLを持ってお試し設定を開き、読み込む
-  document.querySelectorAll(".bot-mode-btn").forEach(function (a) { a.href = a.getAttribute("href").split("?")[0] + "?url=" + encodeURIComponent(here) + (reg && reg !== "地域" ? "&area=" + encodeURIComponent(reg) : ""); });
+  document.querySelectorAll(".bot-mode-btn").forEach(function (a) { a.href = a.getAttribute("href").split("?")[0] + "?url=" + encodeURIComponent(here) + (reg && reg !== "地域" ? "&area=" + encodeURIComponent(reg) : "") + (q.get("k") ? "&k=" + encodeURIComponent(q.get("k")) : ""); });
   if (location.hash === "#bot") document.getElementById("bot").classList.add("open");
 });
 </script>
