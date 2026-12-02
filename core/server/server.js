@@ -694,7 +694,7 @@ const server = http.createServer(async (req, res) => {
       const clip2 = (v) => String(v ?? "").slice(0, 32).replace(/[^\w.-]/g, "");
       const r = clip2(url.searchParams.get("r")), k = clip2(url.searchParams.get("k")), by = clip2(url.searchParams.get("by")), page = ["pr", "kantei", "kantei-pr"].includes(url.searchParams.get("page")) ? url.searchParams.get("page") : "";
       const geo = regionKnown(r) ? null : await regionOfClient(req.headers["x-real-ip"] || req.socket.remoteAddress); // ?r= がないときは見た人の地域（IP から推定、12-02）。広告ページの「サンプルで試す」にも引き継ぐ
-      let html; try { html = renderSample(geo || r, page); } catch { return send(res, 500, { error: "sample_missing" }); }
+      let html; try { html = renderSample(geo || r, page, k, by); } catch { return send(res, 500, { error: "sample_missing" }); }
       logSample(DATA_DIR, req, r, k, by, regionKnown(r), page, geo);
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" });
       return res.end(html);

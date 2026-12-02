@@ -32,17 +32,18 @@ function mailImg(mail, href) {
   return `<a class="mail-img" href="${esc(href)}" title="お問い合わせへ"><img alt="お問い合わせ用メールアドレス" src="data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}"></a>`;
 }
 
-// page：空＝サンプルHP、"pr"＝広告ページ、"kantei"＝鑑定士版のサンプルHP、"kantei-pr"＝その広告ページ。どちらも ?r= を引き継いで行き来する
-export function renderSample(r, page) {
+// page：空＝サンプルHP、"pr"＝広告ページ、"kantei"＝鑑定士版のサンプルHP、"kantei-pr"＝その広告ページ。どちらも ?r= と送り先の印 k・by を引き継いで行き来する（k・by は呼ぶ側で文字を絞ってある）
+export function renderSample(r, page, k, by) {
   const c = conf(), dev = esc(c.developer || "開発元（準備中）");
   const info = esc([c.tel && "Tel." + c.tel, c.address, c.mail && "Mail: " + c.mail].filter(Boolean).join("　")); // 発行元の連絡先
-  const rq = loadRegions().has(r) ? `?r=${encodeURIComponent(r)}` : "";
+  const qs = [["r", loadRegions().has(r) && r], ["k", k], ["by", by]].filter(([, v]) => v).map(([n, v]) => n + "=" + encodeURIComponent(v)).join("&");
+  const rq = qs && "?" + qs; // HTML に入れるときに esc（mailImg は中で esc する）
   if (page === "pr" || page === "kantei-pr") {
     const top = "../" + rq;
     const infoPr = [c.tel && esc("Tel." + c.tel), c.address && esc(c.address), c.mail && `<span class="mail-line">Mail: ${mailImg(c.mail, top + "#contact")}</span>`].filter(Boolean).join("<br>"); // 1行ずつ（横にあふれないように） // 広告ページのメールは画像にして「問い合わせる」と同じ行き先へ（12-02）
-    return fs.readFileSync(page === "pr" ? PR : PR_KANTEI, "utf8").replaceAll("{{DEVELOPER}}", dev).replaceAll("{{DEVELOPER_INFO}}", infoPr).replaceAll("{{SAMPLE_URL}}", top + "#bot").replaceAll("{{CONTACT_URL}}", top + "#contact");
+    return fs.readFileSync(page === "pr" ? PR : PR_KANTEI, "utf8").replaceAll("{{DEVELOPER}}", dev).replaceAll("{{DEVELOPER_INFO}}", infoPr).replaceAll("{{SAMPLE_URL}}", esc(top + "#bot")).replaceAll("{{CONTACT_URL}}", esc(top + "#contact"));
   }
-  let html = fs.readFileSync(page === "kantei" ? SITE_KANTEI : SITE, "utf8").replaceAll("{{DEVELOPER}}", dev).replaceAll("{{DEVELOPER_INFO}}", info).replaceAll("{{PR_URL}}", "pr/" + rq);
+  let html = fs.readFileSync(page === "kantei" ? SITE_KANTEI : SITE, "utf8").replaceAll("{{DEVELOPER}}", dev).replaceAll("{{DEVELOPER_INFO}}", info).replaceAll("{{PR_URL}}", esc("pr/" + rq));
   const name = loadRegions().get(r);
   if (name) return html.replaceAll("{{REGION}}", esc(name));
   // 地区の指定がない・一覧にないとき（監修書 2-1）
