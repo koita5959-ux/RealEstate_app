@@ -140,6 +140,8 @@
 </script>
 <script>
 // ボットの枠：?type=2|3（初期はタイプ3。鑑定士版にタイプ1はない）。いつも ?site=kantei＝このブラウザの設定を使わず「AIボット鑑定」の初期状態で動かす
+// 飛び先の印（#bot・#contact）は、飛び終わったらアドレス欄から消す（動きは残す。ユーザー 12-02）
+addEventListener("load", function () { if (/^#(bot|contact)$/.test(location.hash)) setTimeout(function () { try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {} }, 300); });
 (window.RE_REGION_READY || Promise.resolve()).then(function () { // 本番（さくら）は地区名を JS で入れるので、入ってから枠を作る（12-02）
   var q = new URLSearchParams(location.search), t = q.get("type") === "2" ? "2" : "3";
   var file = { "2":"2_talk_main.html", "3":"3_ai_main.html" }[t];

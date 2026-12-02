@@ -103,6 +103,8 @@
 </script>
 <script>
 // ボットの枠：?type=1|2|3（初期はタイプ3）。?mine=1＝管理画面から来た＝このブラウザの設定で動かす。なければサンプルHPの初期状態（site=bot）
+// 飛び先の印（#bot・#contact）は、飛び終わったらアドレス欄から消す（動きは残す。ユーザー 12-02）
+addEventListener("load", function () { if (/^#(bot|contact)$/.test(location.hash)) setTimeout(function () { try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {} }, 300); });
 (window.RE_REGION_READY || Promise.resolve()).then(function () { // 本番（さくら）は地区名を JS で入れるので、入ってから枠を作る（12-02）
   var q = new URLSearchParams(location.search), t = { "1":"1_select_main.html", "2":"2_talk_main.html", "3":"3_ai_main.html" }[q.get("type")] ? q.get("type") : "3";
   var file = { "1":"1_select_main.html", "2":"2_talk_main.html", "3":"3_ai_main.html" }[t];
