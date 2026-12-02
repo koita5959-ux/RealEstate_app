@@ -634,7 +634,7 @@ async function handleLand(req, res, url) {
 }
 
 import { renderSample, logSample, regionKnown, regionName } from "./sample.js";
-import { regionOfIp } from "./geoip.js";
+import { regionOfIp, regionOfClient } from "./geoip.js";
 import { sendMail, MAIL_TO } from "./mail.js";
 // 問い合わせをメールで送る（ボットの3タイプ・サンプルHPのフォーム）。店へ1通＋メールがあれば控えを客へ1通。
 // 記録には送ったこと・種類・成否だけ残す（お名前・連絡先・本文は残さない。中身は届いたメールで見る）
@@ -693,7 +693,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "GET" && url.pathname === "/api/sample") {
       const clip2 = (v) => String(v ?? "").slice(0, 32).replace(/[^\w.-]/g, "");
       const r = clip2(url.searchParams.get("r")), k = clip2(url.searchParams.get("k")), by = clip2(url.searchParams.get("by")), page = ["pr", "kantei", "kantei-pr"].includes(url.searchParams.get("page")) ? url.searchParams.get("page") : "";
-      const geo = regionKnown(r) ? null : regionOfIp(req.headers["x-real-ip"] || req.socket.remoteAddress); // ?r= がないときは見た人の地域（IP から推定、12-02）。広告ページの「サンプルで試す」にも引き継ぐ
+      const geo = regionKnown(r) ? null : await regionOfClient(req.headers["x-real-ip"] || req.socket.remoteAddress); // ?r= がないときは見た人の地域（IP から推定、12-02）。広告ページの「サンプルで試す」にも引き継ぐ
       let html; try { html = renderSample(geo || r, page); } catch { return send(res, 500, { error: "sample_missing" }); }
       logSample(DATA_DIR, req, r, k, by, regionKnown(r), page, geo);
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" });
@@ -702,7 +702,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "GET" && url.pathname === "/api/region") { // 本番（さくら）のサンプルHP・広告ページが開いたときに聞く：?r= の地区名。なければ IP から推定した地区（12-02）。開いた記録も残す
       const clip2 = (v) => String(v ?? "").slice(0, 32).replace(/[^\w.-]/g, "");
       const r = clip2(url.searchParams.get("r")), k = clip2(url.searchParams.get("k")), by = clip2(url.searchParams.get("by")), page = clip2(url.searchParams.get("page"));
-      const geo = regionKnown(r) ? null : regionOfIp(req.headers["x-real-ip"] || req.socket.remoteAddress);
+      const geo = regionKnown(r) ? null : await regionOfClient(req.headers["x-real-ip"] || req.socket.remoteAddress);
       logSample(DATA_DIR, req, r, k, by, regionKnown(r), page, geo);
       const rr = regionKnown(r) ? r : geo || (regionKnown(DEFAULT_REGION) ? DEFAULT_REGION : null); // 推定できない（家の回線・国外など）ときの地区（12-02）
       return send(res, 200, { r: rr || null, name: rr ? regionName(rr) : null, guessed: !!geo });

@@ -33,3 +33,17 @@ export function regionOfIp(ip) {
   while (lo <= hi) { const m = (lo + hi) >> 1; if (a[m][0] <= k.h) { hit = m; lo = m + 1; } else hi = m - 1; } // 始まりが k 以下の最後の範囲
   return hit >= 0 && k.h <= a[hit][1] ? t.ids[a[hit][2]] : null;
 }
+
+// 家の中（このサーバーと同じ回線）から見た人は、ルーターで折り返すので家の中の IP しか見えない。
+// そのときは家の外向きの IP（taskboard.asuscomm.com の IP）で推定する（12-02）。10分使い回す
+import dns from "node:dns";
+const HOME_HOST = process.env.HOME_HOST || "taskboard.asuscomm.com";
+let home = { ip: null, at: 0 };
+const isPrivate = (ip) => /^(::ffff:)?(10\.|127\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)|^(::1|f[cd][0-9a-f]{2}:)/i.test(String(ip || ""));
+export async function regionOfClient(ip) {
+  if (!isPrivate(ip)) return regionOfIp(ip);
+  if (!home.ip || Date.now() - home.at > 600_000) {
+    try { home = { ip: (await dns.promises.lookup(HOME_HOST, { family: 4 })).address, at: Date.now() }; } catch { /* 引けなければ推定なし */ }
+  }
+  return home.ip ? regionOfIp(home.ip) : null;
+}
