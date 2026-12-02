@@ -22,6 +22,9 @@ VERS = [
     ("pr-kantei", "prkantei", "sample-kantei", True),
 ]
 
+import csv
+with open(os.path.join(ROOT, "core", "regions", "地区一覧.csv"), encoding="utf-8-sig") as f:
+    REGIONS_JSON = json.dumps({r["地区ID"]: r["代表の市"] for r in csv.DictReader(f)}, ensure_ascii=False)
 conf = json.load(open(os.path.join(ROOT, "pr-fudosan", "site", "site.json"), encoding="utf-8"))
 esc = lambda s: html.escape(str(s), quote=True)
 
@@ -67,12 +70,14 @@ window.RE_REGION_READY = new Promise(function (ok) {
     };
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", apply); else apply();
   };
+  var REG = %s; // 地区ID → 地区名（core/regions/地区一覧.csv）。?r= があれば api を待たずに入れる（api は開いた記録だけ）
+  if (REG[q.get("r")]) fin({ r: q.get("r"), name: REG[q.get("r")] });
   fetch("%s" + "region?" + new URLSearchParams({ r: q.get("r") || "", k: q.get("k") || "", by: q.get("by") || "", page: "%s" }), { cache: "no-store" })
     .then(function (x) { return x.json(); }).then(fin, function () { fin(null); });
   setTimeout(function () { fin(null); }, 4000);
 });
 </script>
-""" % (api, page)
+""" % (REGIONS_JSON, api, page)
 
 
 def site_page(src, api, page, pr):
@@ -118,14 +123,15 @@ for ver, d, sample, kantei in VERS:
                 t = rewrite(s, ver, d, sample, kantei)
                 if t != s: open(p, "w", encoding="utf-8").write(t)
 
-# realestate/ の中は、直した版がすぐ届くようにする（さくらの既定は CSS・JS を1週間キャッシュ）。開発の Cache-Control: no-cache と同じ
-open(os.path.join(OUT, "realestate", ".htaccess"), "w", encoding="utf-8").write("""# AIボット（不動産・鑑定）の画面：使うたびに新しい版か確かめる（tools/sakura/build.py が作る）
+# 写真は元から WebP・表示の大きさ（見出し幅1600、ほか幅720）・下のほうは遅延読み込み（12-02。開発と同じものを送る）
+# realestate/ の中のキャッシュ：さくらの既定（CSS・JS を1週間）をやめ、10分にする（1回ごとの確かめが遅いため）
+open(os.path.join(OUT, "realestate", ".htaccess"), "w", encoding="utf-8").write("""# AIボット（不動産・鑑定）の画面：10分はそのまま使い、そのあと新しい版か確かめる（tools/sakura/build.py が作る）
 AddDefaultCharset UTF-8
 <IfModule mod_expires.c>
     ExpiresActive Off
 </IfModule>
 <IfModule mod_headers.c>
-    Header set Cache-Control "no-cache"
+    Header set Cache-Control "max-age=600"
 </IfModule>
 """)
 open(os.path.join(OUT, "htaccess_追記分.txt"), "w", encoding="utf-8").write("""# AIボット（不動産・鑑定）：URL はそのまま、中身は realestate/ から出す
