@@ -63,7 +63,10 @@ window.RE_REGION_READY = new Promise(function (ok) {
         if (!q.get("r")) { q.set("r", r); try { history.replaceState(null, "", location.pathname + "?" + q.toString() + location.hash); } catch (e) {} }
         document.querySelectorAll("a[href]").forEach(function (a) {
           var m = /^(pr\\/|\\.\\.\\/)(#.*)?$/.exec(a.getAttribute("href"));
-          if (m) a.setAttribute("href", m[1] + "?r=" + encodeURIComponent(r) + (m[2] || ""));
+          if (!m) return;
+          var p = new URLSearchParams({ r: r });  // 送り先の印 k・by も次のページへ引き継ぐ（記録に残すため）
+          ["k", "by"].forEach(function (n) { if (q.get(n)) p.set(n, q.get(n)); });
+          a.setAttribute("href", m[1] + "?" + p.toString() + (m[2] || ""));
         });
       }
       ok();
