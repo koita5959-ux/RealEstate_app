@@ -214,7 +214,7 @@ try { if (!/[?&]by=/.test(location.search) && localStorage.getItem("reBy") === "
     window.addEventListener("load", () => { // 「あなたのHP」の下に、問い合わせの届け先の欄
       const u = document.getElementById("url") || document.getElementById("hpUrl"); const at = u && (u.closest(".box") || u.closest(".top")); if (!at) return;
       const d = document.createElement("div"); d.className = "shop-mail";
-      d.innerHTML = '<label><b>問い合わせの届け先</b> <input type="email" id="shopMail" placeholder="空欄なら realestate@media-house.jp に届きます"></label>'
+      d.innerHTML = '<label><b>問い合わせの届け先</b> <input type="email" id="shopMail" placeholder="空欄ならメディアハウスに届きます"></label>'
         + '<div class="hint" id="shopMailHint"></div>';
       at.after(d);
       const i = d.querySelector("#shopMail"), h = d.querySelector("#shopMailHint");
