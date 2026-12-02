@@ -29,18 +29,25 @@ conf = json.load(open(os.path.join(ROOT, "pr-fudosan", "site", "site.json"), enc
 esc = lambda s: html.escape(str(s), quote=True)
 
 
-def mail_img(mail, href):  # core/server/sample.js の mailImg と同じ（メールを画像にして問い合わせへ）
+def mail_img(mail, href, color="#ffffff", weight=700):  # core/server/sample.js の mailImg と同じ（メールを画像にして問い合わせへ）
     fs = 16
     w = -(-len(mail) * fs * 6 // 10)
     svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{fs + 6}" viewBox="0 0 {w} {fs + 6}">'
            f'<text x="0" y="{(fs + 6) / 2:g}" dominant-baseline="central" font-family="Noto Sans JP,Hiragino Sans,Yu Gothic,Meiryo,sans-serif" '
-           f'font-size="{fs}" font-weight="700" fill="#ffffff" textLength="{w}" lengthAdjust="spacingAndGlyphs">{esc(mail)}</text></svg>')
+           f'font-size="{fs}" font-weight="{weight}" fill="{color}" textLength="{w}" lengthAdjust="spacingAndGlyphs">{esc(mail)}</text></svg>')
     b = base64.b64encode(svg.encode("utf-8")).decode()
     return f'<a class="mail-img" href="{esc(href)}" title="お問い合わせへ"><img alt="お問い合わせ用メールアドレス" src="data:image/svg+xml;base64,{b}"></a>'
 
 
 DEV = esc(conf.get("developer") or "開発元（準備中）")
-INFO = esc("　".join(x for x in [conf.get("tel") and "Tel." + conf["tel"], conf.get("address"), conf.get("mail") and "Mail: " + conf["mail"]] if x))
+
+
+def info_top(kantei):  # サンプルHPのフッター（色はフッターの文字と同じ）
+    color = "#d9e4dd" if kantei else "#dce7ec"
+    return "　".join(x for x in [conf.get("tel") and esc("Tel." + conf["tel"]), conf.get("address") and esc(conf["address"]),
+                                conf.get("mail") and f'<span class="mail-line">Mail: {mail_img(conf["mail"], "#contact", color, 400)}</span>'] if x)
+
+
 INFO_PR = "<br>".join(x for x in [conf.get("tel") and esc("Tel." + conf["tel"]), conf.get("address") and esc(conf["address"]),
                                   conf.get("mail") and f'<span class="mail-line">Mail: {mail_img(conf["mail"], "../#contact")}</span>'] if x)
 
@@ -85,7 +92,7 @@ window.RE_REGION_READY = new Promise(function (ok) {
 
 def site_page(src, api, page, pr):
     s = open(src, encoding="utf-8").read()
-    s = s.replace("{{DEVELOPER}}", DEV).replace("{{DEVELOPER_INFO}}", INFO_PR if pr else INFO)
+    s = s.replace("{{DEVELOPER}}", DEV).replace("{{DEVELOPER_INFO}}", INFO_PR if pr else info_top("kantei" in page))
     s = s.replace("{{PR_URL}}", "pr/").replace("{{SAMPLE_URL}}", "../#bot").replace("{{CONTACT_URL}}", "../#contact")
     # 地区名：見出しの行は地区が分かるまで隠す。会社概要の「地域内」も同じ。<title>・<meta> は「地域」で置き、JS が直す
     s = re.sub(r'(<[a-z]+ class="[^"]*" data-region-line)>\{\{REGION\}\}', r'\1 hidden><span data-re-region>地域</span>', s)

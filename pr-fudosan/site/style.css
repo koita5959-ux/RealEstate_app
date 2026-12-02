@@ -54,3 +54,5 @@ nav a{white-space:nowrap}@media(max-width:1500px){.header-inner{gap:14px}nav{gap
 
 /* 900px未満（1カラム）はボットを画面の幅いっぱいに（ドラッグした幅を持ち込まない・12-02） */
 @media(max-width:899px){.bot-dock{width:auto!important}}
+/* フッターのメールは画像（SVG） */
+.mail-line{display:inline-flex;align-items:center;gap:.35em;white-space:nowrap}.mail-img{display:inline-block;line-height:0;position:relative;top:-1.5px}.mail-img img{display:block;height:1.35em;width:auto;max-width:none}

@@ -26,16 +26,16 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 function conf() { try { return JSON.parse(fs.readFileSync(CONF, "utf8")); } catch { return {}; } }
 
 // メールアドレスを文字でなく SVG の画像にする（ページの文字として拾われないように）。押すと href へ
-function mailImg(mail, href) {
+function mailImg(mail, href, color = "#ffffff", weight = 700) {
   const fs_ = 16, w = Math.ceil(mail.length * fs_ * 0.6);
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${fs_ + 6}" viewBox="0 0 ${w} ${fs_ + 6}"><text x="0" y="${(fs_ + 6) / 2}" dominant-baseline="central" font-family="Noto Sans JP,Hiragino Sans,Yu Gothic,Meiryo,sans-serif" font-size="${fs_}" font-weight="700" fill="#ffffff" textLength="${w}" lengthAdjust="spacingAndGlyphs">${esc(mail)}</text></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${fs_ + 6}" viewBox="0 0 ${w} ${fs_ + 6}"><text x="0" y="${(fs_ + 6) / 2}" dominant-baseline="central" font-family="Noto Sans JP,Hiragino Sans,Yu Gothic,Meiryo,sans-serif" font-size="${fs_}" font-weight="${weight}" fill="${color}" textLength="${w}" lengthAdjust="spacingAndGlyphs">${esc(mail)}</text></svg>`;
   return `<a class="mail-img" href="${esc(href)}" title="お問い合わせへ"><img alt="お問い合わせ用メールアドレス" src="data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}"></a>`;
 }
 
 // page：空＝サンプルHP、"pr"＝広告ページ、"kantei"＝鑑定士版のサンプルHP、"kantei-pr"＝その広告ページ。どちらも ?r= と送り先の印 k・by を引き継いで行き来する（k・by は呼ぶ側で文字を絞ってある）
 export function renderSample(r, page, k, by) {
   const c = conf(), dev = esc(c.developer || "開発元（準備中）");
-  const info = esc([c.tel && "Tel." + c.tel, c.address, c.mail && "Mail: " + c.mail].filter(Boolean).join("　")); // 発行元の連絡先
+  const info = [c.tel && esc("Tel." + c.tel), c.address && esc(c.address), c.mail && `<span class="mail-line">Mail: ${mailImg(c.mail, "#contact", page === "kantei" ? "#d9e4dd" : "#dce7ec", 400)}</span>`].filter(Boolean).join("　"); // 発行元の連絡先（サンプルHPのフッター。色はフッターの文字と同じ）
   const qs = [["r", loadRegions().has(r) && r], ["k", k], ["by", by]].filter(([, v]) => v).map(([n, v]) => n + "=" + encodeURIComponent(v)).join("&");
   const rq = qs && "?" + qs; // HTML に入れるときに esc（mailImg は中で esc する）
   if (page === "pr" || page === "kantei-pr") {
