@@ -61,3 +61,4 @@ export function logSample(dataDir, req, r, k, by, known, page, geo) {
 }
 
 export const regionKnown = (r) => loadRegions().has(r);
+export const regionName = (r) => loadRegions().get(r) || null;

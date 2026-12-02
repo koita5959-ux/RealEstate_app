@@ -32,9 +32,11 @@ const LAND_KEY_FILE = env.LAND_KEY_FILE || "/run/secrets/reinfolib_api_key"; // 
 const MAP_KEY_FILE = env.MAP_KEY_FILE || "/run/secrets/google_maps_embed_key"; // Google の Maps Embed API（ストリートビュー）。画面に渡す種類のキーで、使えるサイトを Google 側で限定してある
 // AIへの指示は版ごと（dev・sales・clients/店）に持つ。compose が各版の prompts/ を /prompts/<版>/ に渡す。
 // どの版かは画面の場所（Referer の /RealEstate_app/<版>/…）で決める。直したら再起動なしで次の往復から効く（更新日時で読み直す）。
+const CORS_ORIGINS = (env.CORS_ORIGINS || "https://media-house.jp,https://www.media-house.jp").split(",").map((s) => s.trim()).filter(Boolean);
 const PROMPTS_DIR = env.PROMPTS_DIR || "/prompts";
 const promptCache = new Map();
 function verOf(req) {
+  const hv = String(req.headers["x-re-ver"] || ""); if (/^(pr-fudosan|pr-kantei)$/.test(hv)) return hv; // 本番（さくらの画面）は別のサイトから呼ぶので Referer に場所が載らない。web の /v/<版>/api/ が付ける印で決める（12-02）
   const m = /^https?:\/\/[^/]+(?:\/RealEstate_app)?\/(clients\/[A-Za-z0-9_-]+|[A-Za-z0-9_-]+)\//.exec(req.headers.referer || ""); // 公開（/RealEstate_app/…）でも、中の試験（頭なし）でも
   const v = m ? m[1] : "pr-fudosan";
   return v === "sample" ? "pr-fudosan" : v === "sample-kantei" ? "pr-kantei" : v; // サンプルHPのページそのものは、その版
@@ -630,7 +632,7 @@ async function handleLand(req, res, url) {
   catch (e) { console.error("land:", e.message); return send(res, 502, { error: "land" }); }
 }
 
-import { renderSample, logSample, regionKnown } from "./sample.js";
+import { renderSample, logSample, regionKnown, regionName } from "./sample.js";
 import { regionOfIp } from "./geoip.js";
 import { sendMail, MAIL_TO } from "./mail.js";
 // 問い合わせをメールで送る（ボットの3タイプ・サンプルHPのフォーム）。店へ1通＋メールがあれば控えを客へ1通。
@@ -655,7 +657,7 @@ async function handleInquiry(req, res) {
     ...(f.way ? [`連絡の希望：${f.way}`] : []), ...(f.when ? [`連絡してよい時間帯：${f.when}`] : []), ...(f.area ? [`地域：${f.area}`] : []), "",
     "■ 伝えたいこと", f.msg || "（なし）", ...(f.sheet ? ["", "■ データシート", f.sheet] : []), ...(f.talk ? ["", "■ ここまでの相談", f.talk] : []), "",
     "――", `送信元：${f.page || "-"}`, ...(shopTo ? [`お試しの届け先：${shopTo}（メディアハウスにも同じものが届きます）`] : []), ...(f.sid ? [`セッション：${f.sid}`] : []), `日時：${new Date().toLocaleString("ja-JP", { timeZone: "Asia/Tokyo" })}`];
-  const bot = /kantei/.test(f.page + " " + (req.headers.referer || "")) ? "AIボット鑑定" : "AIボット不動産"; // 差出人の表示名は版で分ける（ユーザー 11-27）
+  const bot = /kantei/.test(f.page + " " + (req.headers.referer || "") + " " + verOf(req)) ? "AIボット鑑定" : "AIボット不動産"; // 差出人の表示名は版で分ける（ユーザー 11-27）
   const row = { at: new Date().toISOString(), kind: f.kind, type: f.type, sid: f.sid, by: f.by, mail: !!f.email, tel: !!f.tel, trial: !!shopTo };
   try {
     await sendMail({ ...(shopTo ? { to: [shopTo, MAIL_TO] } : {}), subject: `${shopTo ? "【お試し】" : ""}【問い合わせ】${f.name} 様（${what}）`, text: lines.join("\n"), replyTo: f.email, fromName: bot });
@@ -670,6 +672,12 @@ async function handleInquiry(req, res) {
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://x");
+  // 本番の画面（さくら media-house.jp）からの呼び出しを許す。開発利用状況（/api/admin/）は許さない（12-02）
+  const origin = String(req.headers.origin || "");
+  if (CORS_ORIGINS.includes(origin) && !url.pathname.startsWith("/api/admin")) {
+    res.setHeader("Access-Control-Allow-Origin", origin); res.setHeader("Vary", "Origin");
+    if (req.method === "OPTIONS") { res.writeHead(204, { "Access-Control-Allow-Methods": "GET, POST", "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Max-Age": "86400" }); return res.end(); }
+  }
   try {
     if (req.method === "GET" && url.pathname === "/api/health") {
       return send(res, 200, { ok: true, enabled: !disabled(), keyConfigured: !!client, model: MODEL });
@@ -689,6 +697,14 @@ const server = http.createServer(async (req, res) => {
       logSample(DATA_DIR, req, r, k, by, regionKnown(r), page, geo);
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" });
       return res.end(html);
+    }
+    if (req.method === "GET" && url.pathname === "/api/region") { // 本番（さくら）のサンプルHP・広告ページが開いたときに聞く：?r= の地区名。なければ IP から推定した地区（12-02）。開いた記録も残す
+      const clip2 = (v) => String(v ?? "").slice(0, 32).replace(/[^\w.-]/g, "");
+      const r = clip2(url.searchParams.get("r")), k = clip2(url.searchParams.get("k")), by = clip2(url.searchParams.get("by")), page = clip2(url.searchParams.get("page"));
+      const geo = regionKnown(r) ? null : regionOfIp(req.headers["x-real-ip"] || req.socket.remoteAddress);
+      logSample(DATA_DIR, req, r, k, by, regionKnown(r), page, geo);
+      const rr = regionKnown(r) ? r : geo;
+      return send(res, 200, { r: rr || null, name: rr ? regionName(rr) : null, guessed: !!geo });
     }
     if (req.method === "GET" && url.pathname === "/api/land") return await handleLand(req, res, url);
     if (req.method === "GET" && url.pathname === "/api/around") return await handleAround(req, res, url);

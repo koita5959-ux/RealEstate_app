@@ -140,7 +140,7 @@
 </script>
 <script>
 // ボットの枠：?type=2|3（初期はタイプ3。鑑定士版にタイプ1はない）。いつも ?site=kantei＝このブラウザの設定を使わず「AIボット鑑定」の初期状態で動かす
-(function () {
+(window.RE_REGION_READY || Promise.resolve()).then(function () { // 本番（さくら）は地区名を JS で入れるので、入ってから枠を作る（12-02）
   var q = new URLSearchParams(location.search), t = q.get("type") === "2" ? "2" : "3";
   var file = { "2":"2_talk_main.html", "3":"3_ai_main.html" }[t];
   var reg = ((document.querySelector("[data-region-line]") || {}).textContent || "").replace(/の不動産鑑定$/, "").trim();
@@ -155,7 +155,7 @@
   var here = location.origin + location.pathname + (q.get("r") ? "?r=" + encodeURIComponent(q.get("r")) : ""); // TYPE ボタン：このサンプルHPのURLを持ってお試し設定を開き、読み込む
   document.querySelectorAll(".bot-mode-btn").forEach(function (a) { a.href = a.getAttribute("href").split("?")[0] + "?url=" + encodeURIComponent(here) + (reg && reg !== "地域" ? "&area=" + encodeURIComponent(reg) : ""); });
   
-})();
+});
 </script>
 <script>
 // お問い合わせフォーム：メールで送る（試験中は MailHog が受け止める）。送れたら「お預かりしました」を出す

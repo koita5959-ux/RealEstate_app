@@ -345,8 +345,8 @@ const openedMsg = place => place + "の地図を開きました。";
 // 一度入ったセッションは、開き直しても止めない。再表示・デモの再生は数えない。サーバーにつながらないときは止めない（AIの側にも歯止めがある）
 let ADMITTED = false;
 async function admit() {
-  return (ADMITTED = true); // 【一時停止 2026-11-08 ユーザー指示】入口の人数制限を止めている（テストで上限に達したため）。戻すときはこの行を消す
   if (ADMITTED || REPLAYING || QS.has("demo")) return true;
+  if ((BY && BY !== "visitor") || QS.get("ai") === "off") return (ADMITTED = true); // テスト（?by=owner・claudecode 等、?ai=off）は数えない（12-02 制限を戻すときに分けた）
   try {
     const r = await fetch("../api/admit", { method:"POST", headers:{ "Content-Type":"application/json" }, body:JSON.stringify({ sid:SID, by:BY }), signal:AbortSignal.timeout(8000) });
     if (r.status === 429) return false; // 断った数はサーバーが数える
