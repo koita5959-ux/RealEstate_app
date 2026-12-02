@@ -118,6 +118,16 @@ for ver, d, sample, kantei in VERS:
                 t = rewrite(s, ver, d, sample, kantei)
                 if t != s: open(p, "w", encoding="utf-8").write(t)
 
+# realestate/ の中は、直した版がすぐ届くようにする（さくらの既定は CSS・JS を1週間キャッシュ）。開発の Cache-Control: no-cache と同じ
+open(os.path.join(OUT, "realestate", ".htaccess"), "w", encoding="utf-8").write("""# AIボット（不動産・鑑定）の画面：使うたびに新しい版か確かめる（tools/sakura/build.py が作る）
+AddDefaultCharset UTF-8
+<IfModule mod_expires.c>
+    ExpiresActive Off
+</IfModule>
+<IfModule mod_headers.c>
+    Header set Cache-Control "no-cache"
+</IfModule>
+""")
 open(os.path.join(OUT, "htaccess_追記分.txt"), "w", encoding="utf-8").write("""# AIボット（不動産・鑑定）：URL はそのまま、中身は realestate/ から出す
 # media-house.jp の一番上の .htaccess の「# BEGIN WordPress」より上に置く（足す前に控えを取る）
 RewriteEngine On
