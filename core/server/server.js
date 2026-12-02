@@ -32,7 +32,7 @@ const LAND_KEY_FILE = env.LAND_KEY_FILE || "/run/secrets/reinfolib_api_key"; // 
 const MAP_KEY_FILE = env.MAP_KEY_FILE || "/run/secrets/google_maps_embed_key"; // Google の Maps Embed API（ストリートビュー）。画面に渡す種類のキーで、使えるサイトを Google 側で限定してある
 // AIへの指示は版ごと（dev・sales・clients/店）に持つ。compose が各版の prompts/ を /prompts/<版>/ に渡す。
 // どの版かは画面の場所（Referer の /RealEstate_app/<版>/…）で決める。直したら再起動なしで次の往復から効く（更新日時で読み直す）。
-const DEFAULT_REGION = env.DEFAULT_REGION || "21-1"; // 本番のサンプルHPで、地区が ?r= にも IP にもないときの地区（岐阜・発行元の地区）
+const DEFAULT_REGION = env.DEFAULT_REGION || "13-2"; // 本番のサンプルHPで、地区が ?r= にも IP にもないときの地区（東京・千代田区を含む中部。ユーザー 12-02）
 const CORS_ORIGINS = (env.CORS_ORIGINS || "https://media-house.jp,https://www.media-house.jp").split(",").map((s) => s.trim()).filter(Boolean);
 const PROMPTS_DIR = env.PROMPTS_DIR || "/prompts";
 const promptCache = new Map();
@@ -704,7 +704,7 @@ const server = http.createServer(async (req, res) => {
       const r = clip2(url.searchParams.get("r")), k = clip2(url.searchParams.get("k")), by = clip2(url.searchParams.get("by")), page = clip2(url.searchParams.get("page"));
       const geo = regionKnown(r) ? null : regionOfIp(req.headers["x-real-ip"] || req.socket.remoteAddress);
       logSample(DATA_DIR, req, r, k, by, regionKnown(r), page, geo);
-      const rr = regionKnown(r) ? r : geo || (regionKnown(DEFAULT_REGION) ? DEFAULT_REGION : null); // 推定できない（家の回線・国外など）ときは発行元の地区（12-02）
+      const rr = regionKnown(r) ? r : geo || (regionKnown(DEFAULT_REGION) ? DEFAULT_REGION : null); // 推定できない（家の回線・国外など）ときの地区（12-02）
       return send(res, 200, { r: rr || null, name: rr ? regionName(rr) : null, guessed: !!geo });
     }
     if (req.method === "GET" && url.pathname === "/api/land") return await handleLand(req, res, url);
