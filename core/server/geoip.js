@@ -5,15 +5,16 @@ import fs from "node:fs";
 import net from "node:net";
 
 const FILE = (process.env.GEO_DIR || "/data/geoip") + "/jp.json";
-let T = null, mt = 0;
-
-export function table() {
-  try {
-    const m = fs.statSync(FILE).mtimeMs;
-    if (!T || m !== mt) { T = JSON.parse(fs.readFileSync(FILE, "utf8")); mt = m; } // 作り直したら読み直す
-  } catch { T = null; }
-  return T;
+const DB = (process.env.GEO_DIR || "/data/geoip") + "/db.json"; // 2つ目の表（DB-IP、確かめ役）
+const L = new Map();
+function load(f) {
+  const c = L.get(f) || { t: null, m: 0 };
+  try { const m = fs.statSync(f).mtimeMs; if (!c.t || m !== c.m) { c.t = JSON.parse(fs.readFileSync(f, "utf8")); c.m = m; } } // 作り直したら読み直す
+  catch { c.t = null; }
+  L.set(f, c); return c.t;
 }
+export const table = () => load(FILE);
+export const tables = () => ({ g: load(FILE), d: load(DB) });
 
 export function hexOf(ip) {
   ip = String(ip || "").trim().replace(/^::ffff:(?=\d+\.)/, "");
@@ -26,9 +27,6 @@ export function hexOf(ip) {
   return null;
 }
 
-export function regionOfIp(ip) {
-  return lookup(table(), ip);
-}
 export function lookup(t, ip) {
   const k = hexOf(ip);
   if (!t || !k) return null;
@@ -43,10 +41,10 @@ import dns from "node:dns";
 const HOME_HOST = process.env.HOME_HOST || "taskboard.asuscomm.com";
 let home = { ip: null, at: 0 };
 const isPrivate = (ip) => /^(::ffff:)?(10\.|127\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)|^(::1|f[cd][0-9a-f]{2}:)/i.test(String(ip || ""));
-export async function regionOfClient(ip) {
-  if (!isPrivate(ip)) return regionOfIp(ip);
+export async function clientIp(ip) { // 判定に使う IP
+  if (!isPrivate(ip)) return ip;
   if (!home.ip || Date.now() - home.at > 600_000) {
     try { home = { ip: (await dns.promises.lookup(HOME_HOST, { family: 4 })).address, at: Date.now() }; } catch { /* 引けなければ推定なし */ }
   }
-  return home.ip ? regionOfIp(home.ip) : null;
+  return home.ip;
 }

@@ -119,6 +119,7 @@ def site_page(src, api, page, pr):
     s = s.replace("<td>{{REGION}}内（サンプルのため架空）</td>", '<td><span data-re-region-in hidden><span data-re-region>地域</span>内</span>（サンプルのため架空）</td>')
     s = re.sub(r"(<title>[^<]*|<meta [^>]*)\{\{REGION\}\}", r"\1地域", s)
     s = s.replace("{{REGION}}", "<span data-re-region>地域</span>")
+    s = s.replace("</head>", "<style>[data-region-line][hidden],[data-re-region-in][hidden]{display:none!important}</style>\n</head>", 1)  # 地区が決まらないときに見出しの「地域ほか」を出さない
     s = s.replace("</head>", ("" if pr else VISIT_JS) + region_script(api, page) + "</head>", 1)  # 通知は地区の ?r= が付く前の URL を控えるので先に置く
     return s
 

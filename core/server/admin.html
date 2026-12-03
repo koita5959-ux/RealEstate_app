@@ -334,17 +334,22 @@ function viewGeo() {
   <table><tr><th>見るところ</th><th class="n">更新前</th><th class="n">更新後</th><th class="n">今の表</th></tr>
   ${row("VPN一覧との一致（画面に出る県）", x => `${x.hitN}／${x.n}（${pct(x.hit)}）`)}
   ${row("うち東京以外の地点", x => `${x.hitLocalN}／${x.local}（${pct(x.hitLocal)}）`)}
-  ${row("VPN一覧のうち県が不明", x => x.vpnUnknown + "件")}
-  ${row("ホスト名の県名との一致", x => x.hostN ? `${x.hostHit}／${x.hostN}` : "—")}
-  ${row("国内IPv4のうち県が不明", x => pct(x.unknown))}
+  ${row("VPN一覧のうち「地域」になるもの", x => x.vpnUnknown + "件")}
+  ${row("採点用の回線：1段目で一致した割合", x => x.bench && x.bench.n ? `${x.bench.agree}／${x.bench.n}（${pct(x.bench.agree / x.bench.n)}）` : "—")}
+  ${row("　そのうち正しい", x => x.bench && x.bench.agree ? `${x.bench.agreeOk}（${pct(x.bench.agreeOk / x.bench.agree)}）` : "—")}
+  ${row("　表だけで決めた全体の正解（ホスト名を使わない）", x => x.bench && x.bench.n ? `${x.bench.ok}（${pct(x.bench.ok / x.bench.n)}）` : "—")}
+  ${row("国内IPv4のうち GeoLite2 が県を答えない", x => pct(x.unknown))}
   ${row("いちばん多い県（県が分かる分の中）", x => x.top[0] ? `${esc(x.top[0].pref)} ${pct(x.top[0].share)}` : "—")}
   </table>
-  <div class="note">※VPN一覧の県名も別の推定データ（ip-api.com）によるもので、現地を確かめた正解ではありません。ホスト名の県名も例外があります。更新の前後を同じ材料で比べるために使います。県が不明のIPは初期値の地区（東京）で表示されます。</div>
+  <div class="note">※VPN一覧の県名も別の推定データ（ip-api.com）によるもので、現地を確かめた正解ではありません。ホスト名の県名も例外があります。更新の前後を同じ材料で比べるために使います。採点用の回線は、ホスト名に県が書いてあるもの（OCN・ぷらら等に偏る）。決まらないIPは「地域」と表示します。</div>
+  <h2>どの段で決まったか（一般の訪問者・地区の指定なし ${G.stage.n}回）</h2>
+  ${tbl(["決まり方","回数"], G.stage.how.map(([k, n]) => `<tr><td>${esc(k)}</td><td class="n">${n}</td></tr>`))}
+  <div class="note">判定にかかった時間（${G.stage.msN}回）：中央 ${G.stage.ms50 ?? "—"}ミリ秒 ／ 90% ${G.stage.ms90 ?? "—"}ミリ秒 ／ 最大 ${G.stage.msMax ?? "—"}ミリ秒</div>
   <h2>送ったURLで開いた店（県の答え合わせ）</h2>
   <div class="note">${G.sent.n ? `${G.sent.n}回のうち、IPから推定した県が送り先と同じ ${G.sent.ok}回・違う ${G.sent.n - G.sent.ok - G.sent.unknown}回・推定できず ${G.sent.unknown}回` : "まだありません（12-03 から記録。ためるほど確かになります）"}</div>
   <h2>VPN一覧での確かめ（日本 ${G.vpn.length}地点・一致 ${G.vpn.length - ng.length}・実際に開いた ${done.length}）</h2>
   <p><input type="file" id="geoVpn" accept=".csv"> <span class="note">VPNgate の vpngate_regions.csv を選ぶと差し替えます（今の一覧：${when(G.vpnAt)}）</span></p>
-  ${tbl(["VPNの地点","IP","一覧の県","表の地区","画面の県","一致","ホスト名","実際に開いた（推定で）","出た県"], G.vpn.slice().sort((x, y) => (x.pref === "東京都") - (y.pref === "東京都") || x.ok - y.ok || x.pref.localeCompare(y.pref, "ja")).map(x => `<tr><td>${esc(x.city || x.name)}</td><td>${esc(x.ip)}</td><td>${esc(x.pref)}</td><td>${esc(x.id || "不明")}</td><td>${esc(x.shown)}</td><td>${x.ok ? "○" : "×"}</td><td>${esc(x.host)}</td><td>${x.openedAt ? when(x.openedAt) : ""}</td><td>${x.openedAt ? esc(x.openedPref) + (x.openedPref === x.pref ? " ○" : " ×") : ""}</td></tr>`))}
+  ${tbl(["VPNの地点","IP","一覧の県","表の地区","画面の県","一致","決まり方","ホスト名","実際に開いた（推定で）","出た県"], G.vpn.slice().sort((x, y) => (x.pref === "東京都") - (y.pref === "東京都") || x.ok - y.ok || x.pref.localeCompare(y.pref, "ja")).map(x => `<tr><td>${esc(x.city || x.name)}</td><td>${esc(x.ip)}</td><td>${esc(x.pref)}</td><td>${esc(x.id || "不明")}</td><td>${esc(x.shown)}</td><td>${x.ok ? "○" : x.none ? "―" : "×"}</td><td>${esc(x.how)}</td><td>${esc(x.host)}</td><td>${x.openedAt ? when(x.openedAt) : ""}</td><td>${x.openedAt ? esc(x.openedPref) + (x.openedPref === x.pref ? " ○" : " ×") : ""}</td></tr>`))}
   <h2>開かれた記録（一般の訪問者・直近${G.opens.days}日分）</h2>
   <div class="note">合計 ${G.opens.total}回 ／ 地区の指定あり ${G.opens.withR}回（送り先の印つき ${G.opens.withK}回） ／ IPから推定 ${G.opens.guessed}回 ／ 推定できず ${G.opens.none}回</div>
   ${tbl(["ページ","回数"], G.opens.pages.map(([k, n]) => `<tr><td>${esc(k)}</td><td class="n">${n}</td></tr>`))}
@@ -360,7 +365,7 @@ function geoCsv() { // Excel で開けるように BOM 付き
   L.push(["地区の推定 レポート", when(G.now)], ["元データ", G.tableSrc], ["表の入れ替え", when(s.swappedAt)], ["結果", s.lastResult], ["合図", s.startedBy]);
   if (c) L.push(["VPN一覧との一致", `${c.hitN}/${c.n}`, pct(c.hit)], ["うち東京以外", `${c.hitLocalN}/${c.local}`, pct(c.hitLocal)], ["国内IPv4のうち県が不明", pct(c.unknown)]);
   L.push(["送ったURLの答え合わせ", "合計 " + G.sent.n, "同じ県 " + G.sent.ok, "推定できず " + G.sent.unknown], ["開かれた回数", G.opens.total, "指定 " + G.opens.withR, "推定 " + G.opens.guessed, "推定できず " + G.opens.none], []);
-  L.push(["VPNの地点","IP","一覧の県","表の地区","画面の県","一致","ホスト名","実際に開いた","出た県"], ...G.vpn.map(x => [x.city || x.name, x.ip, x.pref, x.id || "不明", x.shown, x.ok ? "○" : "×", x.host, x.openedAt ? when(x.openedAt) : "", x.openedPref || ""]), []);
+  L.push(["VPNの地点","IP","一覧の県","表の地区","画面の県","一致","決まり方","ホスト名","実際に開いた","出た県"], ...G.vpn.map(x => [x.city || x.name, x.ip, x.pref, x.id || "不明", x.shown, x.ok ? "○" : x.none ? "決まらず" : "×", x.how, x.host, x.openedAt ? when(x.openedAt) : "", x.openedPref || ""]), []);
   L.push(["更新の履歴"], ["時刻","合図","結果","理由"], ...(s.history || []).map(h => [when(h.at), h.by, h.result, h.why || ""]));
   const el = document.createElement("a"); el.href = URL.createObjectURL(new Blob(["﻿" + L.map(r => r.map(q).join(",")).join("\r\n") + "\r\n"], { type:"text/csv;charset=utf-8" }));
   el.download = "地区の推定レポート_" + new Date().toLocaleDateString("sv-SE", { timeZone:"Asia/Tokyo" }) + ".csv"; el.click();

@@ -32,7 +32,6 @@ const LAND_KEY_FILE = env.LAND_KEY_FILE || "/run/secrets/reinfolib_api_key"; // 
 const MAP_KEY_FILE = env.MAP_KEY_FILE || "/run/secrets/google_maps_embed_key"; // Google の Maps Embed API（ストリートビュー）。画面に渡す種類のキーで、使えるサイトを Google 側で限定してある
 // AIへの指示は版ごと（dev・sales・clients/店）に持つ。compose が各版の prompts/ を /prompts/<版>/ に渡す。
 // どの版かは画面の場所（Referer の /RealEstate_app/<版>/…）で決める。直したら再起動なしで次の往復から効く（更新日時で読み直す）。
-const DEFAULT_REGION = env.DEFAULT_REGION || "13-2"; // 本番のサンプルHPで、地区が ?r= にも IP にもないときの地区（東京・千代田区を含む中部。ユーザー 12-02）
 const CORS_ORIGINS = (env.CORS_ORIGINS || "https://media-house.jp,https://www.media-house.jp").split(",").map((s) => s.trim()).filter(Boolean);
 const PROMPTS_DIR = env.PROMPTS_DIR || "/prompts";
 const promptCache = new Map();
@@ -636,7 +635,9 @@ async function handleLand(req, res, url) {
 }
 
 import { renderSample, logSample, regionKnown, regionName } from "./sample.js";
-import { regionOfIp, regionOfClient, table as geoTable } from "./geoip.js";
+import { clientIp } from "./geoip.js";
+import { decide } from "./geodecide.js";
+const geoOf = async (req) => decide(await clientIp(req.headers["x-real-ip"] || req.socket.remoteAddress)); // IP → 地区（2段構え）
 import * as geoauto from "./geoauto.js";
 import { sendMail, MAIL_TO } from "./mail.js";
 // 問い合わせをメールで送る（ボットの3タイプ・サンプルHPのフォーム）。店へ1通＋メールがあれば控えを客へ1通。
@@ -696,9 +697,9 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "GET" && url.pathname === "/api/sample") {
       const clip2 = (v) => String(v ?? "").slice(0, 32).replace(/[^\w.-]/g, "");
       const r = clip2(url.searchParams.get("r")), k = clip2(url.searchParams.get("k")), by = clip2(url.searchParams.get("by")), page = ["pr", "kantei", "kantei-pr"].includes(url.searchParams.get("page")) ? url.searchParams.get("page") : "";
-      const geo = regionKnown(r) ? null : await regionOfClient(req.headers["x-real-ip"] || req.socket.remoteAddress); // ?r= がないときは見た人の地域（IP から推定、12-02）。広告ページの「サンプルで試す」にも引き継ぐ
+      const gd = regionKnown(r) ? null : await geoOf(req), geo = gd && gd.id; // ?r= がないときは見た人の地域（IP から推定、12-02）。広告ページの「サンプルで試す」にも引き継ぐ
       let html; try { html = renderSample(geo || r, page, k, by); } catch { return send(res, 500, { error: "sample_missing" }); }
-      logSample(DATA_DIR, req, r, k, by, regionKnown(r), page, geo);
+      logSample(DATA_DIR, req, r, k, by, regionKnown(r), page, geo, undefined, gd);
       res.on("finish", () => geoauto.onOpen(page)); // 地区の表の更新の合図（開発のページも同じ）
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" });
       return res.end(html);
@@ -706,10 +707,11 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "GET" && url.pathname === "/api/region") { // 本番（さくら）のサンプルHP・広告ページが開いたときに聞く：?r= の地区名。なければ IP から推定した地区（12-02）。開いた記録も残す
       const clip2 = (v) => String(v ?? "").slice(0, 32).replace(/[^\w.-]/g, "");
       const r = clip2(url.searchParams.get("r")), k = clip2(url.searchParams.get("k")), by = clip2(url.searchParams.get("by")), page = clip2(url.searchParams.get("page"));
-      const geo = regionKnown(r) ? null : await regionOfClient(req.headers["x-real-ip"] || req.socket.remoteAddress);
-      logSample(DATA_DIR, req, r, k, by, regionKnown(r), page, geo, regionKnown(r) ? await regionOfClient(req.headers["x-real-ip"] || req.socket.remoteAddress) : undefined);
+      const gd = regionKnown(r) ? null : await geoOf(req), geo = gd && gd.id;
+      if (gd) logSample(DATA_DIR, req, r, k, by, false, page, geo, undefined, gd);
+      else geoOf(req).then((g) => logSample(DATA_DIR, req, r, k, by, true, page, null, g.id, g)); // ?r= があるときは待たせず、裏で推定して答え合わせに残す
       res.on("finish", () => geoauto.onOpen(page)); // 答えた後に、地区の表の更新が要るか見る（開かれたことが合図。12-03）
-      const rr = regionKnown(r) ? r : geo || (regionKnown(DEFAULT_REGION) ? DEFAULT_REGION : null); // 推定できない（家の回線・国外など）ときの地区（12-02）
+      const rr = regionKnown(r) ? r : geo; // 決まらないときは地区なし（画面は「地域」。12-03 に東京の初期値をやめた）
       return send(res, 200, { r: rr || null, name: rr ? regionName(rr) : null, guessed: !!geo });
     }
     if (req.method === "GET" && url.pathname === "/api/visit-info") { // サイトを開いた通知（さくらの visit.php）だけが聞く：会社名と地区。合言葉（data/visit_key.txt）がなければ答えない（12-03）
@@ -717,8 +719,8 @@ const server = http.createServer(async (req, res) => {
       const got = String(req.headers["x-visit-key"] || "");
       if (key.length < 32 || got.length !== key.length || !crypto.timingSafeEqual(Buffer.from(got.padEnd(key.length)).subarray(0, key.length), Buffer.from(key))) return send(res, 404, { error: "not_found" });
       const clip2 = (v) => String(v ?? "").slice(0, 32).replace(/[^\w.-]/g, "");
-      const r = clip2(url.searchParams.get("r")), k = clip2(url.searchParams.get("k")), geo = await regionOfClient(String(url.searchParams.get("ip") || "").slice(0, 45));
-      return send(res, 200, { rName: regionName(r), geo, geoName: geo ? regionName(geo) : null, company: k ? (await masterNames([k])).get(k) || "" : "" });
+      const r = clip2(url.searchParams.get("r")), k = clip2(url.searchParams.get("k")), gd = await decide(await clientIp(String(url.searchParams.get("ip") || "").slice(0, 45))), geo = gd.id;
+      return send(res, 200, { rName: regionName(r), geo, geoName: geo ? regionName(geo) : null, geoHow: gd.how, company: k ? (await masterNames([k])).get(k) || "" : "" });
     }
     if (req.method === "GET" && url.pathname === "/api/land") return await handleLand(req, res, url);
     if (req.method === "GET" && url.pathname === "/api/around") return await handleAround(req, res, url);
