@@ -71,7 +71,7 @@
 </div>
 <script>
 const BASE = location.pathname.replace(/\/?$/, "/");
-const TABS = [["cost","費用"],["explain","費用の目安（販売用）"],["tested","何を試しているか"],["sessions","セッションとやり取り"],["settings","設定（歯止め・残高・単価・為替）"]];
+const TABS = [["cost","費用"],["explain","費用の目安（販売用）"],["tested","何を試しているか"],["sessions","セッションとやり取り"],["geo","地区の推定"],["settings","設定（歯止め・残高・単価・為替）"]];
 let D = null, tab = (location.hash || "#cost").slice(1);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
 const usd = (v, d = 4) => v == null ? "—" : "$" + v.toFixed(d);
@@ -308,6 +308,71 @@ function viewSettings() {
   <div class="note">モデル ${esc(D.config.model)} ／ 1日の費用上限 ${usd(D.config.dailyCap, 2)} ／ 同時に処理するAIの数 ${D.config.maxInflight}件 ／ 同時に使える人数 ${D.config.maxUsers}人 ／ 1日のセッション数 ${D.config.dailySessions}件 ／ 停止スイッチ：${D.config.disabled ? "停止中" : "稼働中"}（止めるには <code>data/DISABLED</code> というファイルを置く）</div>`;
 }
 
+// 地区の推定（12-03）：IP → 地区の表の更新・精度・VPN の一覧での確かめ・開かれた記録
+let G = null, geoErr = "";
+const pct = v => v == null ? "—" : (v * 100).toFixed(1) + "%";
+const when = t => t ? new Date(t).toLocaleString("ja-JP", { timeZone:"Asia/Tokyo" }) : "まだない";
+async function loadGeo() {
+  try { const r = await fetch(BASE + "geo", { cache:"no-store" }); if (!r.ok) throw new Error(r.status); G = await r.json(); geoErr = ""; } catch (e) { geoErr = e.message; }
+  if (tab === "geo") { render(); if (G && G.state.isRunning) setTimeout(() => { if (tab === "geo") loadGeo(); }, 4000); }
+}
+function viewGeo() {
+  if (!G) { if (!geoErr) { geoErr = "…"; loadGeo(); } return `<div class="note">${geoErr && geoErr !== "…" ? "読み込めませんでした（" + esc(geoErr) + "）" : "読み込んでいます"}</div>`; }
+  const s = G.state, age = s.swappedAt ? (G.now - s.swappedAt) / 864e5 : null, late = s.lastOk && G.now - s.lastOk > G.warn * 864e5;
+  const c = G.current, b = s.report && s.report.before, a = s.report && s.report.after;
+  const row = (n, f) => `<tr><td>${n}</td><td class="n">${b ? f(b) : "—"}</td><td class="n">${a ? f(a) : "—"}</td><td class="n">${c ? f(c) : "—"}</td></tr>`;
+  const tbl = (h, rows) => `<div class="scroll" data-rows="40"><table><tr>${h.map(x => `<th>${x}</th>`).join("")}</tr>${rows.join("") || `<tr><td colspan="${h.length}">まだありません</td></tr>`}</table></div>`;
+  const ng = G.vpn.filter(x => !x.ok), done = G.vpn.filter(x => x.openedAt);
+  return `
+  <h2>更新の状態</h2>
+  ${late ? `<div class="warnbox">最後の更新から${G.warn}日を超えています。「今すぐ更新」を押してください（元データの規約で、古い版は30日以内に新しくする必要があります）。</div>` : ""}
+  <p>${s.isRunning ? `<span class="pill warn">更新中</span> ${esc(s.step || "")}` : `<span class="pill ${/^(不合格|失敗|起こせ)/.test(s.lastResult || "") ? "warn" : "ok"}">${esc(s.lastResult || "まだ動いていない")}</span>`}
+   <button class="act" id="geoRun" ${s.isRunning ? "disabled" : ""}>今すぐ更新</button> <button class="act" id="geoCsv">レポートを書き出す（CSV）</button> <span id="geoMsg" class="note"></span></p>
+  <div class="note">ページが開かれたことを合図に、前回から${G.cycle}日たっていれば裏で更新します（訪問者は今の表のまますぐ表示）。失敗・不合格のときは今の表を使い続け、次に試すのは翌日以降です。<br>
+   表の入れ替え：${when(s.swappedAt)}${age != null ? `（${age.toFixed(1)}日前）` : ""} ／ 最後に確かめた：${when(s.lastOk)} ／ 合図：${esc(s.startedBy || "—")}${s.maxRssMb ? ` ／ 使ったメモリ ${s.maxRssMb}MB` : ""}<br>元データ：${esc(G.tableSrc || "—")}</div>
+  <h2>精度（採点）</h2>
+  <table><tr><th>見るところ</th><th class="n">更新前</th><th class="n">更新後</th><th class="n">今の表</th></tr>
+  ${row("VPN一覧との一致（画面に出る県）", x => `${x.hitN}／${x.n}（${pct(x.hit)}）`)}
+  ${row("うち東京以外の地点", x => `${x.hitLocalN}／${x.local}（${pct(x.hitLocal)}）`)}
+  ${row("VPN一覧のうち県が不明", x => x.vpnUnknown + "件")}
+  ${row("ホスト名の県名との一致", x => x.hostN ? `${x.hostHit}／${x.hostN}` : "—")}
+  ${row("国内IPv4のうち県が不明", x => pct(x.unknown))}
+  ${row("いちばん多い県（県が分かる分の中）", x => x.top[0] ? `${esc(x.top[0].pref)} ${pct(x.top[0].share)}` : "—")}
+  </table>
+  <div class="note">※VPN一覧の県名も別の推定データ（ip-api.com）によるもので、現地を確かめた正解ではありません。ホスト名の県名も例外があります。更新の前後を同じ材料で比べるために使います。県が不明のIPは初期値の地区（東京）で表示されます。</div>
+  <h2>送ったURLで開いた店（県の答え合わせ）</h2>
+  <div class="note">${G.sent.n ? `${G.sent.n}回のうち、IPから推定した県が送り先と同じ ${G.sent.ok}回・違う ${G.sent.n - G.sent.ok - G.sent.unknown}回・推定できず ${G.sent.unknown}回` : "まだありません（12-03 から記録。ためるほど確かになります）"}</div>
+  <h2>VPN一覧での確かめ（日本 ${G.vpn.length}地点・一致 ${G.vpn.length - ng.length}・実際に開いた ${done.length}）</h2>
+  <p><input type="file" id="geoVpn" accept=".csv"> <span class="note">VPNgate の vpngate_regions.csv を選ぶと差し替えます（今の一覧：${when(G.vpnAt)}）</span></p>
+  ${tbl(["VPNの地点","IP","一覧の県","表の地区","画面の県","一致","ホスト名","実際に開いた（推定で）","出た県"], G.vpn.slice().sort((x, y) => (x.pref === "東京都") - (y.pref === "東京都") || x.ok - y.ok || x.pref.localeCompare(y.pref, "ja")).map(x => `<tr><td>${esc(x.city || x.name)}</td><td>${esc(x.ip)}</td><td>${esc(x.pref)}</td><td>${esc(x.id || "不明")}</td><td>${esc(x.shown)}</td><td>${x.ok ? "○" : "×"}</td><td>${esc(x.host)}</td><td>${x.openedAt ? when(x.openedAt) : ""}</td><td>${x.openedAt ? esc(x.openedPref) + (x.openedPref === x.pref ? " ○" : " ×") : ""}</td></tr>`))}
+  <h2>開かれた記録（一般の訪問者・直近${G.opens.days}日分）</h2>
+  <div class="note">合計 ${G.opens.total}回 ／ 地区の指定あり ${G.opens.withR}回（送り先の印つき ${G.opens.withK}回） ／ IPから推定 ${G.opens.guessed}回 ／ 推定できず ${G.opens.none}回</div>
+  ${tbl(["ページ","回数"], G.opens.pages.map(([k, n]) => `<tr><td>${esc(k)}</td><td class="n">${n}</td></tr>`))}
+  ${tbl(["地区（県）","回数"], G.opens.prefs.map(([k, n]) => `<tr><td>${esc(k)}</td><td class="n">${n}</td></tr>`))}
+  <h2>県ごとの割合（今の表・県が分かる国内IPv4の中）</h2>
+  ${tbl(["県","割合"], c ? c.top.map(x => `<tr><td>${esc(x.pref)}</td><td class="n">${pct(x.share)}</td></tr>`) : [])}
+  <h2>更新の履歴</h2>
+  ${tbl(["時刻","合図","結果","理由","VPN一致","東京以外","県が不明"], (s.history || []).map(h => `<tr><td>${when(h.at)}</td><td>${esc(h.by)}</td><td>${esc(h.result)}</td><td>${esc(h.why || "")}</td><td class="n">${h.rep ? pct(h.rep.hit) : ""}</td><td class="n">${h.rep ? pct(h.rep.hitLocal) : ""}</td><td class="n">${h.rep ? pct(h.rep.unknown) : ""}</td></tr>`))}`;
+}
+function geoCsv() { // Excel で開けるように BOM 付き
+  const q = v => { v = String(v ?? ""); if (/^[=+\-@]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; }, L = [];
+  const c = G.current, s = G.state;
+  L.push(["地区の推定 レポート", when(G.now)], ["元データ", G.tableSrc], ["表の入れ替え", when(s.swappedAt)], ["結果", s.lastResult], ["合図", s.startedBy]);
+  if (c) L.push(["VPN一覧との一致", `${c.hitN}/${c.n}`, pct(c.hit)], ["うち東京以外", `${c.hitLocalN}/${c.local}`, pct(c.hitLocal)], ["国内IPv4のうち県が不明", pct(c.unknown)]);
+  L.push(["送ったURLの答え合わせ", "合計 " + G.sent.n, "同じ県 " + G.sent.ok, "推定できず " + G.sent.unknown], ["開かれた回数", G.opens.total, "指定 " + G.opens.withR, "推定 " + G.opens.guessed, "推定できず " + G.opens.none], []);
+  L.push(["VPNの地点","IP","一覧の県","表の地区","画面の県","一致","ホスト名","実際に開いた","出た県"], ...G.vpn.map(x => [x.city || x.name, x.ip, x.pref, x.id || "不明", x.shown, x.ok ? "○" : "×", x.host, x.openedAt ? when(x.openedAt) : "", x.openedPref || ""]), []);
+  L.push(["更新の履歴"], ["時刻","合図","結果","理由"], ...(s.history || []).map(h => [when(h.at), h.by, h.result, h.why || ""]));
+  const el = document.createElement("a"); el.href = URL.createObjectURL(new Blob(["﻿" + L.map(r => r.map(q).join(",")).join("\r\n") + "\r\n"], { type:"text/csv;charset=utf-8" }));
+  el.download = "地区の推定レポート_" + new Date().toLocaleDateString("sv-SE", { timeZone:"Asia/Tokyo" }) + ".csv"; el.click();
+}
+function parseCsvText(t) { // 引用符・改行入りの欄に対応
+  const out = []; let r = [], f = "", q = false;
+  for (let i = 0; i < t.length; i++) { const ch = t[i];
+    if (q) { if (ch === '"') { if (t[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += ch; }
+    else if (ch === '"') q = true; else if (ch === ",") { r.push(f); f = ""; } else if (ch === "\n") { r.push(f.replace(/\r$/, "")); out.push(r); r = []; f = ""; } else f += ch; }
+  if (f || r.length) { r.push(f); out.push(r); } return out;
+}
+
 async function post(path, body) {
   const r = await fetch(BASE + path, { method:"POST", headers:{ "Content-Type":"application/json" }, body:JSON.stringify(body) });
   return r.ok;
@@ -328,6 +393,13 @@ function bind() {
   if ($("tzSave")) $("tzSave").onclick = async () => { const ok = await post("consoletz", { tz: $("lotTz").value }); $("tzMsg").textContent = ok ? "保存しました" : "保存できませんでした"; if (ok) load(); };
   if ($("lotSave")) $("lotSave").onclick = async () => { const ok = await post("consoleday", { day: $("lotDay").value, usd: $("lotUsd").value, inTok: $("lotIn").value, outTok: $("lotOut").value }); $("lotMsg").textContent = ok ? "保存しました" : "日付と金額を確認してください"; if (ok) load(); };
   if ($("capSave")) $("capSave").onclick = async () => { const ok = await post("limits", { maxUsers: +$("capUsers").value, dailySessions: +$("capDaily").value, dailyCap: +$("capUsd").value, maxInflight: +$("capInf").value }); const m = ok ? "保存しました（次の操作から効きます）" : "人数は 1〜100、セッション数は 1〜1000、費用は 0.1〜20、AIの数は 1〜20 で入れてください"; if (ok) await load(); if ($("capMsg")) $("capMsg").textContent = m; };
+  if ($("geoRun")) $("geoRun").onclick = async () => { $("geoRun").disabled = true; const ok = await post("geo-update", {}); $("geoMsg").textContent = ok ? "始めました" : "始められませんでした"; setTimeout(loadGeo, 800); };
+  if ($("geoCsv")) $("geoCsv").onclick = geoCsv;
+  if ($("geoVpn")) $("geoVpn").onchange = async e => {
+    const t = parseCsvText((await e.target.files[0].text()).replace(/^﻿/, "")), i = n => t[0].indexOf(n);
+    const list = t.slice(1).filter(r => r[i("CountryShort")] === "JP" && r[i("Region_JA")]).map(r => ({ ip:r[i("IP")], pref:r[i("Region_JA")], city:r[i("City")], name:r[i("HostName")] })).slice(0, 300);
+    const ok = list.length && await post("geo-vpn", { list }); $("geoMsg").textContent = ok ? `${list.length}地点を読み込みました` : "読み込めませんでした（vpngate_regions.csv を選んでください）"; if (ok) loadGeo();
+  };
   if ($("rateSave")) $("rateSave").onclick = async () => { const ok = await post("settings", { usdJpy: +$("rate").value }); $("rateMsg").textContent = ok ? "保存しました" : "50〜500の数字で入れてください"; if (ok) load(); };
   if ($("priceSave")) $("priceSave").onclick = async () => {
     const models = [...document.querySelectorAll("#ptable tr")].slice(1).map(tr => ({ model: tr.querySelector(".pm").value.trim(), input: +tr.querySelector(".pi").value, output: +tr.querySelector(".po").value }));
@@ -340,7 +412,7 @@ function render() {
   const st = document.getElementById("state");
   st.textContent = D.config.disabled ? "停止中" : "稼働中"; st.className = "pill " + (D.config.disabled ? "warn" : "ok");
   document.getElementById("upd").textContent = "集計: " + new Date(D.computedAt).toLocaleTimeString("ja-JP") + "（動きがあるたびに更新）";
-  document.getElementById("main").innerHTML = ({ cost:viewCost, explain:viewExplain, tested:viewTested, sessions:viewSessions, settings:viewSettings }[tab] || viewCost)();
+  document.getElementById("main").innerHTML = ({ cost:viewCost, explain:viewExplain, tested:viewTested, sessions:viewSessions, geo:viewGeo, settings:viewSettings }[tab] || viewCost)();
   bind();
 }
 async function load() {
@@ -350,7 +422,7 @@ async function load() {
     D = await r.json(); render();
   } catch (e) { document.getElementById("main").innerHTML = `<div class="warnbox">読み込めませんでした（${esc(e.message)}）。ページを開き直してください。</div>`; }
 }
-document.getElementById("reload").onclick = load;
+document.getElementById("reload").onclick = () => { if (tab === "geo") loadGeo(); load(); };
 // メイン画面で動きがあるたびに読み直す（同じブラウザで開いているメイン画面からの合図）。窓が前に出たときも読み直す。
 // 設定タブで書いている途中・元に戻す確認の途中は、書き換えない（次にタブを移ったときに読み直す）。開いていた「詳しく」は開いたままにする。
 let stale = false, liveTimer = null;
@@ -381,7 +453,7 @@ function liveLoad() {
   clearTimeout(liveTimer);
   liveTimer = setTimeout(async () => {
     const a = document.activeElement;
-    if (tab === "settings" || RESIZING || document.getElementById("rconfirm") || (a && a.closest && a.closest("#main input, #main textarea"))) { stale = true; return; }
+    if (tab === "settings" || tab === "geo" || RESIZING || document.getElementById("rconfirm") || (a && a.closest && a.closest("#main input, #main textarea"))) { stale = true; return; }
     const opened = new Set([...document.querySelectorAll("#main details[open] > summary")].map(x => x.textContent));
     const keep = [...document.querySelectorAll("#main .scroll[data-rows]")].map(x => x.scrollTop); // 描き直しても箱のスクロール位置を保つ
     stale = false; await load();

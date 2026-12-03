@@ -1,5 +1,7 @@
 // 利用状況の集計と、開発者向け管理画面（認証つき）。
 // 記録の読み出し専用に近い。書き込むのは、単価・残高・為替の設定だけ（data/ の中）。
+import * as geoauto from "./geoauto.js";
+import { table as geoTable } from "./geoip.js";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
@@ -407,6 +409,7 @@ export async function adminHandler(req, res, url, ctx) {
   if (req.method === "GET" && url.pathname === "/api/admin/stamp") { // 開発利用状況が数秒ごとに聞く「新しい動きがあったか」（数字が変わったら読み直す）。集計はしない
     return json(200, { seq: ctx.getSeq() });
   }
+  if (req.method === "GET" && url.pathname === "/api/admin/geo") return json(200, geoauto.report(ctx.DATA_DIR, geoTable())); // 地区の推定の報告（12-03）
   if (req.method === "GET" && url.pathname === "/api/admin/export") { // 1セッションを UTF-8 のテキストで書き出す（Claude.ai に読ませる用）：条件1行＋会話＋AIへ渡したもの
     const sid = url.searchParams.get("sid") || "";
     if (!/^[A-Za-z0-9_-]{1,64}$/.test(sid)) return json(400, { error: "bad_sid" });
@@ -457,6 +460,8 @@ export async function adminHandler(req, res, url, ctx) {
   if (req.method === "POST") {
     let body;
     try { body = await ctx.readBody(req); } catch { return json(400, { error: "bad_request" }); }
+    if (url.pathname === "/api/admin/geo-update") return json(200, { started: geoauto.start("手動（開発利用状況）", true) }); // 地区の表を今すぐ作り直す
+    if (url.pathname === "/api/admin/geo-vpn") { const n = geoauto.saveVpn(body.list); return json(n ? 200 : 400, { n }); } // VPN の一覧（採点の材料）を差し替える
     if (url.pathname === "/api/admin/balance") { // 残高の記録（Console の「残高」を見て入れる）
       const amount = Number(body.amount_usd);
       if (!Number.isFinite(amount) || amount < 0) return json(400, { error: "bad_amount" });

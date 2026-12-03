@@ -1,13 +1,13 @@
 // IP アドレス → 地区ID（サンプルHP・広告ページで ?r= がないとき、見た人の地域で開く。12-02）
-// 表は data/geoip/jp.json（tools/geoip/build.py で作る。DB-IP の無料版、CC BY 4.0）。外へは何も問い合わせない。
+// 表は data/geoip/jp.json（作り直しは geoauto.js・geoupdate.mjs。材料は GeoLite2、12-03 に DB-IP から替えた）。外へは何も問い合わせない。
 // 当たるのはおおむね都道府県まで。表がない・日本の外・引けないときは null（呼ぶ側の初期値にする）
 import fs from "node:fs";
 import net from "node:net";
 
-const FILE = "/data/geoip/jp.json";
+const FILE = (process.env.GEO_DIR || "/data/geoip") + "/jp.json";
 let T = null, mt = 0;
 
-function table() {
+export function table() {
   try {
     const m = fs.statSync(FILE).mtimeMs;
     if (!T || m !== mt) { T = JSON.parse(fs.readFileSync(FILE, "utf8")); mt = m; } // 作り直したら読み直す
@@ -15,7 +15,7 @@ function table() {
   return T;
 }
 
-function hexOf(ip) {
+export function hexOf(ip) {
   ip = String(ip || "").trim().replace(/^::ffff:(?=\d+\.)/, "");
   if (net.isIPv4(ip)) return { v: "v4", h: ip.split(".").map(n => (+n).toString(16).padStart(2, "0")).join("") };
   if (net.isIPv6(ip)) {
@@ -27,7 +27,10 @@ function hexOf(ip) {
 }
 
 export function regionOfIp(ip) {
-  const t = table(), k = hexOf(ip);
+  return lookup(table(), ip);
+}
+export function lookup(t, ip) {
+  const k = hexOf(ip);
   if (!t || !k) return null;
   const a = t[k.v]; let lo = 0, hi = a.length - 1, hit = -1;
   while (lo <= hi) { const m = (lo + hi) >> 1; if (a[m][0] <= k.h) { hit = m; lo = m + 1; } else hi = m - 1; } // 始まりが k 以下の最後の範囲

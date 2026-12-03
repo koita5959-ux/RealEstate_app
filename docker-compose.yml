@@ -44,7 +44,7 @@ services:
       - ./pr-fudosan/prompts:/prompts/pr-fudosan:ro # 不動産PR版のAIへの指示
       - ./pr-kantei/prompts:/prompts/pr-kantei:ro   # 鑑定PR版のAIへの指示
       - ./core/regions:/regions:ro # 送付用の地区一覧（作り直しは tools/region）
-    mem_limit: 256m
+    mem_limit: 384m # 地区の表の更新（子プロセス約130MB）の分を見込む（12-03）
     restart: unless-stopped
 
   mailhog: # 試験用のメール受け（送ったメールを外に出さず受け止める）。画面 https://taskboard.asuscomm.com/RealEstate_app/mailhog/ （LAN からは http://192.168.0.123:8042/RealEstate_app/mailhog/）
