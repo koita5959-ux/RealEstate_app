@@ -6,7 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import Anthropic from "@anthropic-ai/sdk";
-import { adminHandler, publicStats, summarize } from "./admin.js";
+import { adminHandler, publicStats, summarize, masterNames } from "./admin.js";
 import { landSetup } from "./land.js";
 import { aroundSetup } from "./around.js";
 import { read as readSite, readMore, menu as readMenu } from "./shop/read.js";
@@ -708,6 +708,14 @@ const server = http.createServer(async (req, res) => {
       logSample(DATA_DIR, req, r, k, by, regionKnown(r), page, geo);
       const rr = regionKnown(r) ? r : geo || (regionKnown(DEFAULT_REGION) ? DEFAULT_REGION : null); // 推定できない（家の回線・国外など）ときの地区（12-02）
       return send(res, 200, { r: rr || null, name: rr ? regionName(rr) : null, guessed: !!geo });
+    }
+    if (req.method === "GET" && url.pathname === "/api/visit-info") { // サイトを開いた通知（さくらの visit.php）だけが聞く：会社名と地区。合言葉（data/visit_key.txt）がなければ答えない（12-03）
+      let key = ""; try { key = fs.readFileSync(path.join(DATA_DIR, "visit_key.txt"), "utf8").trim(); } catch { /* なければ誰にも答えない */ }
+      const got = String(req.headers["x-visit-key"] || "");
+      if (key.length < 32 || got.length !== key.length || !crypto.timingSafeEqual(Buffer.from(got.padEnd(key.length)).subarray(0, key.length), Buffer.from(key))) return send(res, 404, { error: "not_found" });
+      const clip2 = (v) => String(v ?? "").slice(0, 32).replace(/[^\w.-]/g, "");
+      const r = clip2(url.searchParams.get("r")), k = clip2(url.searchParams.get("k")), geo = await regionOfClient(String(url.searchParams.get("ip") || "").slice(0, 45));
+      return send(res, 200, { rName: regionName(r), geo, geoName: geo ? regionName(geo) : null, company: k ? (await masterNames([k])).get(k) || "" : "" });
     }
     if (req.method === "GET" && url.pathname === "/api/land") return await handleLand(req, res, url);
     if (req.method === "GET" && url.pathname === "/api/around") return await handleAround(req, res, url);

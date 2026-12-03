@@ -90,6 +90,26 @@ window.RE_REGION_READY = new Promise(function (ok) {
 """ % (REGIONS_JSON, api, page)
 
 
+# サイトを開いた通知（12-03）：開くたびに visit.php へ。トップページだけ。失敗しても画面には影響しない
+VISIT_JS = """<script>
+(function () {
+  var url = location.href, ref = document.referrer;
+  function send() {
+    try {
+      var n = (performance.getEntriesByType("navigation")[0] || {}), c = navigator.connection || {};
+      fetch("visit.php", { method: "POST", keepalive: true, body: JSON.stringify({
+        url: url, ref: ref, nav: n.type || "", screen: screen.width + "x" + screen.height, win: innerWidth + "x" + innerHeight,
+        dpr: String(devicePixelRatio || ""), orient: (screen.orientation && screen.orientation.type) || "",
+        touch: navigator.maxTouchPoints > 0 ? "あり" : "なし", tz: Intl.DateTimeFormat().resolvedOptions().timeZone || "",
+        net: c.effectiveType ? c.effectiveType + (c.downlink ? "（約" + c.downlink + "Mbps）" : "") : "" }) }).catch(function () {});
+    } catch (e) {}
+  }
+  if (document.prerendering) document.addEventListener("prerenderingchange", send, { once: true }); else send();
+})();
+</script>
+"""
+
+
 def site_page(src, api, page, pr):
     s = open(src, encoding="utf-8").read()
     s = s.replace("{{DEVELOPER}}", DEV).replace("{{DEVELOPER_INFO}}", INFO_PR if pr else info_top("kantei" in page))
@@ -99,7 +119,7 @@ def site_page(src, api, page, pr):
     s = s.replace("<td>{{REGION}}内（サンプルのため架空）</td>", '<td><span data-re-region-in hidden><span data-re-region>地域</span>内</span>（サンプルのため架空）</td>')
     s = re.sub(r"(<title>[^<]*|<meta [^>]*)\{\{REGION\}\}", r"\1地域", s)
     s = s.replace("{{REGION}}", "<span data-re-region>地域</span>")
-    s = s.replace("</head>", region_script(api, page) + "</head>", 1)
+    s = s.replace("</head>", ("" if pr else VISIT_JS) + region_script(api, page) + "</head>", 1)  # 通知は地区の ?r= が付く前の URL を控えるので先に置く
     return s
 
 
@@ -132,6 +152,10 @@ for ver, d, sample, kantei in VERS:
                 s = open(p, encoding="utf-8").read()
                 t = rewrite(s, ver, d, sample, kantei)
                 if t != s: open(p, "w", encoding="utf-8").write(t)
+
+for _, d, _, _ in VERS:  # 開いた通知（PHP はグループ書き込み可だとさくらが動かさないので 644）
+    p = os.path.join(OUT, "realestate", d, "visit.php")
+    shutil.copyfile(os.path.join(ROOT, "tools", "sakura", "visit.php"), p); os.chmod(p, 0o644)
 
 # 写真は元から WebP・表示の大きさ（見出し幅1600、ほか幅720）・下のほうは遅延読み込み（12-02。開発と同じものを送る）
 # realestate/ の中のキャッシュ：さくらの既定（CSS・JS を1週間）をやめ、10分にする（1回ごとの確かめが遅いため）

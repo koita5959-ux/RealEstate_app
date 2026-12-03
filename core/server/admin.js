@@ -25,7 +25,7 @@ const IDLE_MS = 30 * 60_000; // 最後の動きから30分で「終了」とみ�
 // ---- 送り先の印 k → 会社名（会社名は RealEstate_Master だけが持つ。聞いた結果は10分だけ覚える） ----
 const MASTER_URL = process.env.MASTER_URL || "", MASTER_PW_FILE = process.env.MASTER_PW_FILE || "/run/secrets/master_password";
 const nameCache = new Map(); // k → { name, at }
-async function masterNames(codes) {
+export async function masterNames(codes) {
   const uniq = [...new Set(codes.filter(Boolean))], now = Date.now();
   const ask = uniq.filter((k) => !(nameCache.get(k)?.at > now - 600_000)).slice(0, 300);
   if (ask.length && MASTER_URL) {
