@@ -77,7 +77,7 @@ export function report(dataDir, T) {
   for (const r of rows) if (!r.known) opened.set(r.who, r);
   const list = vpn.map((x) => {
     const host = s.hosts?.[x.ip]?.host || "", r = T.g ? decideWith(T, x.ip) || decideWith(T, x.ip, host) : { id: null, how: "" }, p = prefOfRegion(r.id), o = opened.get(crypto.createHash("sha256").update(x.ip).digest("hex").slice(0, 12));
-    return { ...x, id: r.id, how: r.how, shown: p || "地域（県を出さない）", ok: p === x.pref, none: !p, host, openedAt: o?.ts || null, openedPref: o ? (o.geo ? prefOfRegion(o.geo) : "地域") : null };
+    return { ...x, id: r.id, how: r.how, shown: p || "決まらず", ok: p === x.pref, none: !p, host, openedAt: o?.ts || null, openedPref: o ? (o.geo ? prefOfRegion(o.geo) : "地域") : null };
   });
   const hows = rows.filter((r) => r.by === "visitor" && r.how && !r.known), msv = rows.filter((r) => r.how && typeof r.ms === "number").map((r) => r.ms).sort((a, b) => a - b);
   const visitors = rows.filter((r) => r.by === "visitor"), by = (f) => { const m = new Map(); for (const r of visitors) { const k = f(r); m.set(k, (m.get(k) || 0) + 1); } return [...m].sort((a, b) => b[1] - a[1]); };

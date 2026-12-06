@@ -1,12 +1,20 @@
-// IP → 地区の判定（2段構え、12-03）。費用も外部サービスへの送信もなし（ホスト名は DNS の逆引きだけ）。
-// 1段目：2つの表（GeoLite2＝jp.json、DB-IP＝db.json）の県が一致したら、その地区（東京の一致だけは、DB-IP が分からないIPを東京にするので、2段目も見てから）。
-// 2段目：ホスト名に県が書いてあるプロバイダーなら、その県。0.6秒で打ち切る。
-// それでも決まらないとき：GeoLite2 が県を答えていればそれ（DB-IP は分からないIPを東京にしがちなので）／DB-IP だけが東京以外を答えていればそれ。
-// どれもなければ null（画面は地区名を出さず「地域」。東京と決めつけない）
+// IP → 地区の判定（12-06 に決め方を改めた。ユーザーと合意）。
+// 材料は2種類：
+//   IP判定（3種）＝GeoLite2（週1回の表）・IPinfo・IP2Location（開いた時にそのIPを照会）。それぞれ「都道府県＋市区町村」を100地区に当てはめる
+//   IP以外の判定 ＝ホスト名（プロバイダーが付けた名前に県名があれば、その県。県までが基本）
+// 決め方（上で決まれば終わり）：
+//   1. ホスト名で県が分かれば、その県。地区は IP判定のうちその県を答えたものの多数（同数なら GeoLite2→IP2Location→IPinfo の順）、なければ県庁所在地の地区
+//   2. IP判定3種で、同じ地区が2票以上ならその地区
+//   3. 同じ県が2票以上ならその県（地区は1と同じ選び方）
+//   4. 決められないときは東京中部（13-2）
+// 全部を同時に出し、LIMIT_MS で打ち切る（間に合わない答えは使わない）。DB-IP の表は採点用（decideWith）にだけ残す。
+// 下の decideWith は、週1回の表の良し悪しを測る採点（geoauto.js）用。訪問者の判定には使わない。
 import dns from "node:dns";
 import net from "node:net";
 import { lookup, tables } from "./geoip.js";
 import { prefOfRegion, firstRegionOfPref } from "./geopref.js";
+import fs from "node:fs";
+import path from "node:path";
 
 export const PREFS = "北海道 青森県 岩手県 宮城県 秋田県 山形県 福島県 茨城県 栃木県 群馬県 埼玉県 千葉県 東京都 神奈川県 新潟県 富山県 石川県 福井県 山梨県 長野県 岐阜県 静岡県 愛知県 三重県 滋賀県 京都府 大阪府 兵庫県 奈良県 和歌山県 鳥取県 島根県 岡山県 広島県 山口県 徳島県 香川県 愛媛県 高知県 福岡県 佐賀県 長崎県 熊本県 大分県 宮崎県 鹿児島県 沖縄県".split(" ");
 export const ROMA = "hokkaido aomori iwate miyagi akita yamagata fukushima ibaraki tochigi gunma saitama chiba tokyo kanagawa niigata toyama ishikawa fukui yamanashi nagano gifu shizuoka aichi mie shiga kyoto osaka hyogo nara wakayama tottori shimane okayama hiroshima yamaguchi tokushima kagawa ehime kochi fukuoka saga nagasaki kumamoto oita miyazaki kagoshima okinawa".split(" ");
@@ -50,9 +58,90 @@ export function decideWith(T, ip, host) {
   if (dp && dp !== "東京都") return { id: d, how: "DB-IPのみ" };
   return { id: null, how: "決まらず" };
 }
+export const FALLBACK = "13-2"; // 決められないとき（東京中部。12-06 ユーザー）
+const LIMIT_MS = 800; // 判定全体の締め切り（見る人から見て1秒以内に収めるため）
+const ORDER = ["GeoLite2", "IP2Location", "IPinfo"]; // 同数のときの順（12-06 の実測で当たりの多かった順）
+const strip = (x) => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s*(prefecture|-ken|-fu|-to)$/, "").replace(/[^a-z]/g, "");
+export const prefOfRoma = (x) => { const i = ROMA.indexOf(strip(x)); return i < 0 ? null : PREFS[i]; };
+
+// 緯度経度 → 市区町村 → 地区。週1回の表を作るときに国土地理院で引いた地点（data/geoip/points.json）の、同じ県の中で一番近いもの
+const GEO_DIR = process.env.GEO_DIR || "/data/geoip", REG_DIR = process.env.GEO_REGIONS || "/regions";
+let PTS = { m: 0, list: [] }, REV = null;
+function points() {
+  try {
+    const f = path.join(GEO_DIR, "points.json"), m = fs.statSync(f).mtimeMs;
+    if (m !== PTS.m) PTS = { m, list: Object.entries(JSON.parse(fs.readFileSync(f, "utf8"))).filter(([, v]) => v).map(([k, v]) => { const [la, lo] = k.split(",").map(Number); return [la, lo, String(v).padStart(5, "0")]; }) };
+  } catch { /* なし */ }
+  return PTS.list;
+}
+function regionOfCode(code) {
+  if (!REV) { REV = new Map(); try { for (const l of fs.readFileSync(path.join(REG_DIR, "逆引き.csv"), "utf8").replace(/^﻿/, "").split(/\r?\n/).slice(1)) { const c = l.split(","); if (c[0] && c[3]) REV.set(c[0].padStart(5, "0"), c[3]); } } catch { /* なし */ } }
+  return REV.get(code) || REV.get(code.slice(0, 3) + "00") || null;
+}
+const PREF_CODE = (p) => String(PREFS.indexOf(p) + 1).padStart(2, "0");
+export function regionOfPoint(pref, la, lo) { // 県と緯度経度 → 地区。県の中に35km以内の地点がなければ null（県と市の組がおかしい答え＝県だけの票）
+  if (!pref || !Number.isFinite(la) || !Number.isFinite(lo)) return null;
+  const pc = PREF_CODE(pref); let best = null, bd = 1e9;
+  for (const p of points()) { if (p[2].slice(0, 2) !== pc) continue; const d = (p[0] - la) ** 2 + ((p[1] - lo) * Math.cos(la * Math.PI / 180)) ** 2; if (d < bd) { bd = d; best = p[2]; } }
+  return best && bd <= 0.32 ** 2 ? regionOfCode(best) : null;
+}
+
+// 外の照会（鍵があれば使う：secrets の ipinfo_token・ip2location_key。なければ鍵なしの窓口）。同じIPの答えは24時間覚える
+const readKey = (n) => { try { return fs.readFileSync("/run/secrets/" + n, "utf8").trim(); } catch { return ""; } };
+const ASK = {
+  IPinfo: async (ip) => {
+    const t = readKey("ipinfo_token"), j = await (await fetch(`https://ipinfo.io/${ip}/json` + (t ? `?token=${encodeURIComponent(t)}` : ""), { signal: AbortSignal.timeout(LIMIT_MS) })).json();
+    if (j.country !== "JP") return { pref: null };
+    const [la, lo] = String(j.loc || "").split(",").map(Number), pref = prefOfRoma(j.region);
+    return { pref, id: regionOfPoint(pref, la, lo) };
+  },
+  IP2Location: async (ip) => {
+    const k = readKey("ip2location_key"), j = await (await fetch(`https://api.ip2location.io/?ip=${ip}` + (k ? `&key=${encodeURIComponent(k)}` : ""), { signal: AbortSignal.timeout(LIMIT_MS) })).json();
+    if (j.country_code !== "JP") return { pref: null };
+    const pref = prefOfRoma(j.region_name);
+    return { pref, id: regionOfPoint(pref, Number(j.latitude), Number(j.longitude)) };
+  },
+};
+const askCache = new Map(); // "名前|ip" → { at, v }
+async function ask(name, ip) {
+  const key = name + "|" + ip, c = askCache.get(key);
+  if (c && Date.now() - c.at < 86_400_000) return c.v;
+  const v = await ASK[name](ip); // 失敗（時間切れ・回数の上限・つながらない）は覚えない
+  if (askCache.size > 5000) askCache.clear();
+  askCache.set(key, { at: Date.now(), v });
+  return v;
+}
+const within = (p) => Promise.race([Promise.resolve(p).catch(() => undefined), new Promise((ok) => setTimeout(() => ok(undefined), LIMIT_MS))]);
+
+// 票から決める（votes＝[{ s: 名前, pref, id }]、hp＝ホスト名の県）
+export function decideVotes(votes, hp) {
+  const pickIn = (pref) => { // その県を答えた票の中で一番多い地区（同数は ORDER の順）
+    const m = new Map();
+    for (const v of votes) if (v.pref === pref && v.id && prefOfRegion(v.id) === pref) m.set(v.id, [...(m.get(v.id) || []), ORDER.indexOf(v.s)]);
+    return [...m].sort((a, b) => b[1].length - a[1].length || Math.min(...a[1]) - Math.min(...b[1]))[0]?.[0] || null;
+  };
+  const tokyo = (r) => (prefOfRegion(r.id) === "東京都" ? { ...r, how: r.how + "（東京の票）" } : r);
+  if (hp) { const id = pickIn(hp); return id ? { id, how: "ホスト名の県＋IPの地区" } : { id: firstRegionOfPref(hp), how: "ホスト名の県（県庁所在地）" }; }
+  const ids = new Map(), prefs = new Map();
+  for (const v of votes) { if (v.id) ids.set(v.id, (ids.get(v.id) || 0) + 1); if (v.pref) prefs.set(v.pref, (prefs.get(v.pref) || 0) + 1); }
+  const topId = [...ids].sort((a, b) => b[1] - a[1])[0];
+  if (topId && topId[1] >= 2) return tokyo({ id: topId[0], how: `地区で${topId[1]}票` });
+  const topP = [...prefs].sort((a, b) => b[1] - a[1])[0];
+  if (topP && topP[1] >= 2) return tokyo({ id: pickIn(topP[0]) || firstRegionOfPref(topP[0]), how: `県で${topP[1]}票` });
+  return { id: FALLBACK, how: "決まらず→東京中部" };
+}
+
 export async function decide(ip) {
   const t0 = performance.now(), T = tables();
-  let r = { id: null, how: "決まらず" };
-  if (net.isIP(String(ip || ""))) { const i = String(ip).replace(/^::ffff:(?=\d+\.)/, ""); r = decideWith(T, i) || decideWith(T, i, (await hostOf(i)) || ""); }
-  return { ...r, ms: Math.round((performance.now() - t0) * 10) / 10 };
+  let r = { id: FALLBACK, how: "決まらず→東京中部" }, votes = [];
+  if (net.isIP(String(ip || ""))) {
+    const i = String(ip).replace(/^::ffff:(?=\d+\.)/, ""), g = lookup(T.g, i);
+    const [host, a2, a3] = await Promise.all([within(hostOf(i)), within(ask("IP2Location", i)), within(ask("IPinfo", i))]);
+    votes = [{ s: "GeoLite2", pref: prefOfRegion(g), id: g }, { s: "IP2Location", ...(a2 || {}), late: !a2 }, { s: "IPinfo", ...(a3 || {}), late: !a3 }];
+    r = decideVotes(votes.filter((v) => v.pref), prefOfHost(host || ""));
+    votes.push({ s: "ホスト名", pref: prefOfHost(host || "") });
+  }
+  const ms = Math.round((performance.now() - t0) * 10) / 10;
+  const detail = votes.map((v) => `${v.s}:${v.late ? "時間切れ" : v.id || v.pref || "なし"}`).join(" ");
+  return { ...r, ms, votes: detail };
 }

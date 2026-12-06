@@ -123,7 +123,7 @@ $host = defined('VISIT_DRY') ? (VISIT_DRY_HOST ?: $ip) : @gethostbyaddr($ip);
 $rn = $info['rName'] ?? null; $gn = $info['geoName'] ?? null;
 if ($r !== '') $area = $r . '　' . ($rn ?? ($info ? '（一覧にない地区）' : '（地区名は確認できず）')) . "\n　（URL の r で指定）";
 else $area = "パラメーターなし（r の指定なし）";
-$guess = $info === null ? '(確認できず)' : ($gn !== null ? $info['geo'] . '　' . $gn . "\n　（決まり方：" . ($info['geoHow'] ?? '') . '）' : '決まらず（地区名なしで表示）');
+$guess = $info === null ? '(確認できず)' : ($gn !== null ? $info['geo'] . '　' . $gn . "\n　（決まり方：" . ($info['geoHow'] ?? '') . '）' . (!empty($info['geoVotes']) ? "\n　（各判定：" . t($info['geoVotes'], 200) . '）' : '') : '決まらず（地区名なしで表示）');
 $company = $k === '' ? 'パラメーターなし（k の指定なし）' : (!empty($info['company']) ? $info['company'] : '（会社名は確認できず）') . "\n　送り先の印 k: " . $k . "\n　この印で開かれた回数: " . ($hist['kall'] + 1) . '回目（90日間・この版）';
 $wd = ['日', '月', '火', '水', '木', '金', '土'][(int)date('w', $now)];
 $lang = t($_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? '', 200) ?: '(不明)';

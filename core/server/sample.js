@@ -56,7 +56,7 @@ export function logSample(dataDir, req, r, k, by, known, page, geo, guess, gd) {
   const ip = String(req.headers["x-real-ip"] || req.socket.remoteAddress || "");
   const who = crypto.createHash("sha256").update(ip).digest("hex").slice(0, 12);
   const day = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Tokyo" });
-  const row = { ts: new Date().toISOString(), who, by: by || "visitor", r: r || null, known, k: k || null, ...(page ? { page } : {}), ...(geo ? { geo } : {}), ...(guess !== undefined ? { guess } : {}), ...(gd ? { how: gd.how, ms: gd.ms } : {}) }; // how・ms＝どの段で決まったか・かかった時間。 // guess＝?r= があるときの IP からの推定（採点用。画面には使わない）。 // geo＝?r= がなく IP から決めた地区
+  const row = { ts: new Date().toISOString(), who, by: by || "visitor", r: r || null, known, k: k || null, ...(page ? { page } : {}), ...(geo ? { geo } : {}), ...(guess !== undefined ? { guess } : {}), ...(gd ? { how: gd.how, ms: gd.ms, votes: gd.votes } : {}) }; // votes＝各判定の答え（見直し用。12-06） // how・ms＝どの段で決まったか・かかった時間。 // guess＝?r= があるときの IP からの推定（採点用。画面には使わない）。 // geo＝?r= がなく IP から決めた地区
   try { fs.appendFileSync(path.join(dataDir, `sample-${day}.jsonl`), JSON.stringify(row) + "\n", { mode: 0o600 }); }
   catch (e) { console.error("sample log failed:", e.message); }
 }

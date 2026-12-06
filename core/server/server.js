@@ -637,7 +637,7 @@ async function handleLand(req, res, url) {
 import { renderSample, logSample, regionKnown, regionName } from "./sample.js";
 import { clientIp } from "./geoip.js";
 import { decide } from "./geodecide.js";
-const geoOf = async (req) => decide(await clientIp(req.headers["x-real-ip"] || req.socket.remoteAddress)); // IP → 地区（2段構え）
+const geoOf = async (req) => decide(await clientIp(req.headers["x-real-ip"] || req.socket.remoteAddress)); // IP → 地区（ホスト名の県＋IP判定3種の多数決、12-06）
 import * as geoauto from "./geoauto.js";
 import { sendMail, MAIL_TO } from "./mail.js";
 // 問い合わせをメールで送る（ボットの3タイプ・サンプルHPのフォーム）。店へ1通＋メールがあれば控えを客へ1通。
@@ -711,7 +711,7 @@ const server = http.createServer(async (req, res) => {
       if (gd) logSample(DATA_DIR, req, r, k, by, false, page, geo, undefined, gd);
       else geoOf(req).then((g) => logSample(DATA_DIR, req, r, k, by, true, page, null, g.id, g)); // ?r= があるときは待たせず、裏で推定して答え合わせに残す
       res.on("finish", () => geoauto.onOpen(page)); // 答えた後に、地区の表の更新が要るか見る（開かれたことが合図。12-03）
-      const rr = regionKnown(r) ? r : geo; // 決まらないときは地区なし（画面は「地域」。12-03 に東京の初期値をやめた）
+      const rr = regionKnown(r) ? r : geo; // 決まらないときは東京中部（13-2）。判定は geodecide.js（12-06 に決め方を改めた）
       return send(res, 200, { r: rr || null, name: rr ? regionName(rr) : null, guessed: !!geo });
     }
     if (req.method === "GET" && url.pathname === "/api/visit-info") { // サイトを開いた通知（さくらの visit.php）だけが聞く：会社名と地区。合言葉（data/visit_key.txt）がなければ答えない（12-03）
@@ -720,7 +720,7 @@ const server = http.createServer(async (req, res) => {
       if (key.length < 32 || got.length !== key.length || !crypto.timingSafeEqual(Buffer.from(got.padEnd(key.length)).subarray(0, key.length), Buffer.from(key))) return send(res, 404, { error: "not_found" });
       const clip2 = (v) => String(v ?? "").slice(0, 32).replace(/[^\w.-]/g, "");
       const r = clip2(url.searchParams.get("r")), k = clip2(url.searchParams.get("k")), gd = await decide(await clientIp(String(url.searchParams.get("ip") || "").slice(0, 45))), geo = gd.id;
-      return send(res, 200, { rName: regionName(r), geo, geoName: geo ? regionName(geo) : null, geoHow: gd.how, company: k ? (await masterNames([k])).get(k) || "" : "", companyChecked: k ? masterChecked(k) : false }); // companyChecked＝マスターに照会できた（false なら会社名が空でも「k不明」とは言えない。12-06）
+      return send(res, 200, { rName: regionName(r), geo, geoName: geo ? regionName(geo) : null, geoHow: gd.how, geoVotes: gd.votes || "", company: k ? (await masterNames([k])).get(k) || "" : "", companyChecked: k ? masterChecked(k) : false }); // companyChecked＝マスターに照会できた（false なら会社名が空でも「k不明」とは言えない。12-06）
     }
     if (req.method === "GET" && url.pathname === "/api/land") return await handleLand(req, res, url);
     if (req.method === "GET" && url.pathname === "/api/around") return await handleAround(req, res, url);
