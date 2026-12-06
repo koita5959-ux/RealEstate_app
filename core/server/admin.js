@@ -41,6 +41,7 @@ export async function masterNames(codes) {
   }
   return new Map(uniq.map((k) => [k, nameCache.get(k)?.name || ""]));
 }
+export const masterChecked = (k) => nameCache.has(k); // マスターに聞けたことがあるか（聞けないときに「該当なし」と取り違えないため。12-06）
 
 // ---- 記録の読み込み ----
 function readJsonl(dir, prefix) {

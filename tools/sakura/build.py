@@ -90,7 +90,7 @@ window.RE_REGION_READY = new Promise(function (ok) {
 """ % (REGIONS_JSON, api, page)
 
 
-# サイトを開いた通知（12-03）：開くたびに visit.php へ。トップページだけ。失敗しても画面には影響しない
+# サイトを開いた通知（12-03）：開くたびに visit.php へ。トップページだけ。失敗しても画面には影響しない。wd＝自動操作中のブラウザか（12-06）
 VISIT_JS = """<script>
 (function () {
   var url = location.href, ref = document.referrer;
@@ -100,7 +100,7 @@ VISIT_JS = """<script>
       fetch("visit.php", { method: "POST", keepalive: true, body: JSON.stringify({
         url: url, ref: ref, nav: n.type || "", screen: screen.width + "x" + screen.height, win: innerWidth + "x" + innerHeight,
         dpr: String(devicePixelRatio || ""), orient: (screen.orientation && screen.orientation.type) || "",
-        touch: navigator.maxTouchPoints > 0 ? "あり" : "なし", tz: Intl.DateTimeFormat().resolvedOptions().timeZone || "",
+        touch: navigator.maxTouchPoints > 0 ? "あり" : "なし", wd: String(!!navigator.webdriver), tz: Intl.DateTimeFormat().resolvedOptions().timeZone || "",
         net: c.effectiveType ? c.effectiveType + (c.downlink ? "（約" + c.downlink + "Mbps）" : "") : "" }) }).catch(function () {});
     } catch (e) {}
   }
