@@ -91,15 +91,17 @@ const readKey = (n) => { try { return fs.readFileSync("/run/secrets/" + n, "utf8
 const ASK = {
   IPinfo: async (ip) => {
     const t = readKey("ipinfo_token"), j = await (await fetch(`https://ipinfo.io/${ip}/json` + (t ? `?token=${encodeURIComponent(t)}` : ""), { signal: AbortSignal.timeout(LIMIT_MS) })).json();
-    if (j.country !== "JP") return { pref: null };
+    const who = { org: String(j.org || ""), cc: String(j.country || "") }; // IPの持ち主（AS番号＋組織名）と国：開いた通知の判定に使う（12-08）
+    if (j.country !== "JP") return { pref: null, ...who };
     const [la, lo] = String(j.loc || "").split(",").map(Number), pref = prefOfRoma(j.region);
-    return { pref, id: regionOfPoint(pref, la, lo) };
+    return { pref, id: regionOfPoint(pref, la, lo), ...who };
   },
   IP2Location: async (ip) => {
     const k = readKey("ip2location_key"), j = await (await fetch(`https://api.ip2location.io/?ip=${ip}` + (k ? `&key=${encodeURIComponent(k)}` : ""), { signal: AbortSignal.timeout(LIMIT_MS) })).json();
-    if (j.country_code !== "JP") return { pref: null };
+    const who = { org: j.asn ? `AS${j.asn} ${j.as || ""}`.trim() : "", cc: String(j.country_code || "") };
+    if (j.country_code !== "JP") return { pref: null, ...who };
     const pref = prefOfRoma(j.region_name);
-    return { pref, id: regionOfPoint(pref, Number(j.latitude), Number(j.longitude)) };
+    return { pref, id: regionOfPoint(pref, Number(j.latitude), Number(j.longitude)), ...who };
   },
 };
 const askCache = new Map(); // "名前|ip" → { at, v }
@@ -133,15 +135,16 @@ export function decideVotes(votes, hp) {
 
 export async function decide(ip) {
   const t0 = performance.now(), T = tables();
-  let r = { id: FALLBACK, how: "決まらず→東京中部" }, votes = [];
+  let r = { id: FALLBACK, how: "決まらず→東京中部" }, votes = [], org = "", cc = "";
   if (net.isIP(String(ip || ""))) {
     const i = String(ip).replace(/^::ffff:(?=\d+\.)/, ""), g = lookup(T.g, i);
     const [host, a2, a3] = await Promise.all([within(hostOf(i)), within(ask("IP2Location", i)), within(ask("IPinfo", i))]);
     votes = [{ s: "GeoLite2", pref: prefOfRegion(g), id: g }, { s: "IP2Location", ...(a2 || {}), late: !a2 }, { s: "IPinfo", ...(a3 || {}), late: !a3 }];
     r = decideVotes(votes.filter((v) => v.pref), prefOfHost(host || ""));
     votes.push({ s: "ホスト名", pref: prefOfHost(host || "") });
+    org = a3?.org || a2?.org || ""; cc = a3?.cc || a2?.cc || ""; // IPinfo を先に（組織名が詳しい）
   }
   const ms = Math.round((performance.now() - t0) * 10) / 10;
   const detail = votes.map((v) => `${v.s}:${v.late ? "時間切れ" : v.id || v.pref || "なし"}`).join(" ");
-  return { ...r, ms, votes: detail };
+  return { ...r, ms, votes: detail, org, cc };
 }

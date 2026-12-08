@@ -720,7 +720,7 @@ const server = http.createServer(async (req, res) => {
       if (key.length < 32 || got.length !== key.length || !crypto.timingSafeEqual(Buffer.from(got.padEnd(key.length)).subarray(0, key.length), Buffer.from(key))) return send(res, 404, { error: "not_found" });
       const clip2 = (v) => String(v ?? "").slice(0, 32).replace(/[^\w.-]/g, "");
       const r = clip2(url.searchParams.get("r")), k = clip2(url.searchParams.get("k")), gd = await decide(await clientIp(String(url.searchParams.get("ip") || "").slice(0, 45))), geo = gd.id;
-      return send(res, 200, { rName: regionName(r), geo, geoName: geo ? regionName(geo) : null, geoHow: gd.how, geoVotes: gd.votes || "", company: k ? (await masterNames([k])).get(k) || "" : "", companyChecked: k ? masterChecked(k) : false }); // companyChecked＝マスターに照会できた（false なら会社名が空でも「k不明」とは言えない。12-06）
+      return send(res, 200, { rName: regionName(r), geo, geoName: geo ? regionName(geo) : null, geoHow: gd.how, geoVotes: gd.votes || "", org: gd.org || "", cc: gd.cc || "", company: k ? (await masterNames([k])).get(k) || "" : "", companyChecked: k ? masterChecked(k) : false }); // companyChecked＝マスターに照会できた（false なら会社名が空でも「k不明」とは言えない。12-06）
     }
     if (req.method === "GET" && url.pathname === "/api/land") return await handleLand(req, res, url);
     if (req.method === "GET" && url.pathname === "/api/around") return await handleAround(req, res, url);

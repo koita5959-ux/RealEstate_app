@@ -7,6 +7,9 @@
 //   そうでない　→【不動産】！不明：理由 IP（本文の先頭に「不明の理由」と調べる手がかり）
 //   api に聞けない→【不動産】？照合できず IP
 //   テストの印 by= があれば版のすぐ後に「テスト(印)：」。通知は止めない・減らさない（全部送る）。
+// 12-08：人か機械かの判定。件名の版のすぐ後に〔人〕〔機械〕〔要確認〕（メーラーの振り分け用。ヘッダー X-Visit-Judge にも human/bot/check）。
+//   検索から来た人・パラメーターなしの人も有効な訪問として扱い、機械のアクセスだけを見分ける。材料は名乗り（UA）・自動操作の印・
+//   IPの持ち主（AS名、api が IPinfo／IP2Location に聞いたもの）・ホスト名・言語・時刻帯・画面・前に案内で来たか・1時間の回数。
 // 送らずに件名・本文を見るとき：tools/sakura/visit_dry.php（VISIT_DRY を決めてからこのファイルを読む）
 date_default_timezone_set('Asia/Tokyo');
 mb_internal_encoding('UTF-8');
@@ -120,6 +123,48 @@ elseif (preg_match('/(^|\.)(google|bing|yahoo|duckduckgo)\./', $rh)) $route = '�
 else $route = '外部サイトからの流入（' . $rh . '）';
 $how = ['navigate' => '新しく開いた', 'reload' => '再読み込み', 'back_forward' => '「戻る」「進む」で開いた', 'prerender' => '先読み後に表示'][$in['nav'] ?? ''] ?? '(未取得)';
 $host = defined('VISIT_DRY') ? (VISIT_DRY_HOST ?: $ip) : @gethostbyaddr($ip);
+// ---- 人か機械か（12-08）。強い印は1つで決める。ほかは点数（h＝人らしさ、m＝機械らしさ）----
+function net_kind($host, $org) { // 回線の種類：家庭・携帯／クラウド・サーバー／VPN／不明
+    $h = strtolower($host); $o = strtolower($org);
+    if (preg_match('/vpngate|softether|nordvpn|tefincom|mullvad|31173 services|proton ?ag|private internet access|expressvpn|surfshark|datacamp|m247/', $h . ' ' . $o)) return 'VPN';
+    if (preg_match('/compute\.amazonaws|googleusercontent|googlebot|search\.msn|crawl\.|crawler|spider|\.your-server\.de|linode|vultr|digitalocean|xvps\.ne\.jp|sakura\.ne\.jp|server|hosting|cloud/', $h)
+        || preg_match('/amazon|google|microsoft|tencent|alibaba|huawei|digitalocean|linode|akamai|ovh|hetzner|vultr|choopa|the constant company|oracle|cloudflare|fastly|contabo|leaseweb|facebook|meta platforms|stripe|sakura internet|xserver|gmo internet|idc frontier|scaleway|hostinger|ionos|kagoya|cdn77|zscaler|baidu|bytedance|apple/', $o)) return 'クラウド・サーバー';
+    if (preg_match('/ocn\.ne\.jp|dion\.ne\.jp|nuro\.jp|so-net|bbtec\.net|au-net\.ne\.jp|dcmisp\.ne\.jp|spmode|commufa|eonet|plala|asahi-net|biglobe|mesh\.ad\.jp|infoweb|ikeda\.ne\.jp|aitai\.ne\.jp|wi2\.ne\.jp|zaq\.ne\.jp|jcom|ppp|ipoe|ftth|dsl|dynamic|catv|ctv|ne\.jp$|\.or\.jp$/', $h)
+        || preg_match('/softbank|kddi|ntt docomo|ntt communications|ntt plala|sony network|rakuten mobile|jupiter telecom|j:com|biglobe|arteria|chubu telecommunications|optage|asahi net|broadcast|cable|catv|television|ntt west|ntt east|tokai communications|starcat|itscom|ctc/', $o)) return '家庭・携帯の回線';
+    return '不明';
+}
+function judge($a) { // 返り値 [判定, 信頼度, 理由の配列, 件名の印, X-Visit-Judge]
+    $why = [];
+    if ($a['bot'] !== '') return ['ボット', '高', ["名乗り（ユーザーエージェント）が自動プログラム：{$a['bot']}"], '〔機械〕', 'bot'];
+    if ($a['wd'] === 'true') return ['ボット', '高', ['ブラウザが自動操作中と名乗っている（navigator.webdriver）'], '〔機械〕', 'bot'];
+    $h = 0; $m = 0;
+    switch ($a['net']) {
+        case '家庭・携帯の回線': $h += 2; $why[] = '＋家庭・携帯の回線から'; break;
+        case 'クラウド・サーバー': $m += 2; $why[] = '－クラウド・サーバーの IP（' . ($a['org'] ?: $a['host']) . '）。iPhone の「プライベートリレー」や会社の回線のこともある'; break;
+        case 'VPN': $m += 1; $why[] = '－VPN の出口（人が使うこともある）'; break;
+        default: $why[] = '・回線の種類は分からない';
+    }
+    if ($a['cc'] !== '' && $a['cc'] !== 'JP') { $m += 1; $why[] = "－日本の外の IP（{$a['cc']}）"; }
+    if ($a['lang'] === '') { $m += 1; $why[] = '－言語設定を送ってこない'; }
+    elseif (preg_match('/^ja\b/i', $a['lang'])) { $h += 1; $why[] = '＋言語設定が日本語'; }
+    if ($a['tz'] === '') { $m += 1; $why[] = '－時刻帯を送ってこない'; }
+    elseif ($a['tz'] === 'Asia/Tokyo') { $h += 1; $why[] = '＋時刻帯が日本'; }
+    else { $m += 1; $why[] = "－時刻帯が日本でない（{$a['tz']}）"; }
+    if ($a['device'] === 'PC' && $a['screen'] !== '' && $a['screen'] === $a['win']) { $m += 1; $why[] = "－画面と表示の大きさがぴったり同じ（{$a['screen']}、自動ブラウザに多い）"; }
+    if (in_array($a['screen'], ['800x600', '1280x720'], true) && $a['device'] === 'PC') { $m += 1; $why[] = "－自動ブラウザの決まりの画面の大きさ（{$a['screen']}）"; }
+    if ($a['refExt']) { $h += 1; $why[] = '＋検索・ほかのサイトから来た'; }
+    if ($a['prevOk']) { $h += 2; $why[] = '＋前に案内の URL で来たことがある'; }
+    if ($a['hour'] >= 10) { $m += 1; $why[] = "－同じ IP から1時間に{$a['hour']}回"; }
+    if ($m >= 3 && $m > $h) return ['ボット', $m >= 4 ? '中' : '低', $why, '〔機械〕', 'bot'];
+    if ($h >= 4 && $m === 0) return ['人間', '高', $why, '〔人〕', 'human'];
+    if ($h >= 3 && $m <= 1) return ['人間', '中', $why, '〔人〕', 'human'];
+    return ['不明', '低', $why, '〔要確認〕', 'check'];
+}
+$org = t($info['org'] ?? '', 120); $cc = id($info['cc'] ?? '');
+$netKind = net_kind($host && $host !== $ip ? $host : '', $org);
+[$jd, $jc, $jwhy, $jmark, $jx] = judge(['bot' => $bot, 'wd' => (string)($in['wd'] ?? ''), 'net' => $netKind, 'org' => $org, 'host' => $host && $host !== $ip ? $host : $ip, 'cc' => $cc,
+    'lang' => t($_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? '', 200), 'tz' => t($in['tz'] ?? '', 60), 'device' => $device, 'screen' => t($in['screen'] ?? '', 60), 'win' => t($in['win'] ?? '', 60),
+    'refExt' => $ref !== '' && !in_array($rh, ['media-house.jp', 'www.media-house.jp'], true), 'prevOk' => (bool)$prevOk, 'hour' => $hour + 1]);
 $rn = $info['rName'] ?? null; $gn = $info['geoName'] ?? null;
 if ($r !== '') $area = $r . '　' . ($rn ?? ($info ? '（一覧にない地区）' : '（地区名は確認できず）')) . "\n　（URL の r で指定）";
 else $area = "パラメーターなし（r の指定なし）";
@@ -131,7 +176,7 @@ $g = fn($n) => t($in[$n] ?? '', 60) ?: '(未取得)';
 $https = (($_SERVER['HTTPS'] ?? '') !== '' && $_SERVER['HTTPS'] !== 'off') || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https' || strpos($url, 'https:') === 0;
 
 // ---- 件名（短く。並べ替えたとき先頭で見分ける） ----
-$head = $tag . ($by !== '' ? "テスト({$by})：" : '');
+$head = $tag . $jmark . ($by !== '' ? "テスト({$by})：" : '');
 if ($why) $subject = $head . '！不明：' . implode(' ', $why) . ' ' . $ip;
 elseif ($unchecked) $subject = $head . '？照合できず ' . $ip;
 else $subject = $head . t($info['company'] ?? '', 40) . ' ' . $r . ' ' . $ip;
@@ -150,6 +195,8 @@ $sec = [
     '日時' => date('Y-m-d', $now) . "（{$wd}）" . date('H:i:s', $now) . ' (JST)',
     'この人の訪問回数（この版・90日間）' => '本日 ' . ($hist['today'] + 1) . '回目 ／ 通算 ' . ($hist['all'] + 1) . "回目\n　前回: " . ($hist['last'] ? date('Y-m-d H:i:s', $hist['last']) : 'なし（初めて）') . "\n　※同じ IP アドレスを同じ人として数えています",
     'アクセス元IP' => $ip,
+    'IPの持ち主（AS番号・組織）' => ($org ?: '(分からず)') . ($cc !== '' ? "　国 {$cc}" : ''),
+    '回線の種類' => $netKind,
     'ホスト名（プロバイダー）' => $host && $host !== $ip ? $host : '(なし)',
     'デバイス' => "{$device} / {$browser} / {$os}",
     'ユーザーエージェント' => $ua !== '' ? $ua : '(不明)',
@@ -162,6 +209,8 @@ $sec = [
     '接続方式' => $https ? 'HTTPS' : 'HTTP',
 ];
 $body = "ページアクセス通知（{$ver}）\n━━━━━━━━━━━━━━━━━━━\n\n";
+$body .= "【判定】{$jd}（信頼度：{$jc}）\n" . implode('', array_map(fn($s) => "　{$s}\n", $jwhy))
+       . "　参考：IPの持ち主 " . ($org ?: '(分からず)') . " ／ 回線 {$netKind} ／ Cookie は使っていない\n\n";
 if ($by !== '') $body .= "※ テスト用の印（by={$by}）付きのアクセスです\n\n";
 if ($why || $unchecked) {
     $fmtPrev = fn($v) => date('Y-m-d H:i', $v['t']) . '　' . ($v['v'] ?? '') . '　' . (($v['c'] ?? '') !== '' ? $v['c'] . '（k=' . $v['k'] . '）' : 'k=' . $v['k']);
@@ -178,6 +227,6 @@ if ($why || $unchecked) {
 } elseif ($bot !== '') $body .= "⚠ 検出: {$bot} (Bot/クローラ)\n\n";
 foreach ($sec as $h => $v) $body .= "【{$h}】\n　{$v}\n\n";
 if (defined('VISIT_DRY')) { echo "件名: {$subject}\n\n{$body}"; exit; }
-$ok = mb_send_mail(MAIL, $subject, $body, ['From' => mb_encode_mimeheader("{$ver} アクセス通知", 'UTF-8', 'B') . ' <' . MAIL . '>'], '-f' . MAIL);
+$ok = mb_send_mail(MAIL, $subject, $body, ['From' => mb_encode_mimeheader("{$ver} アクセス通知", 'UTF-8', 'B') . ' <' . MAIL . '>', 'X-Visit-Judge' => $jx], '-f' . MAIL);
 if (!$ok) error_log('realestate visit mail failed');
 out($ok ? 204 : 500);
